@@ -12,14 +12,14 @@ type Item = {
   created_at: string; next_follow_up_at: string | null; pinned: number; important: number; is_overdue: number;
 };
 type Salesperson = { id: number; display_name: string };
-type Search = { owner?: string; status?: string; q?: string; country?: string; view?: string; page?: string };
+type Search = { owner?: string; status?: string; q?: string; country?: string; view?: string; createdBy?: string; page?: string };
 const PAGE_SIZE = 30;
 const OWNER_COLORS = ["#f3f8ff", "#fff8ed", "#f1fbf5", "#fff3f6", "#f7f3ff", "#f2fbfc"];
 const salesViews = { all: "全部询盘", pending: "待接受", due: "提醒已到期", overdue: "跟进已逾期", pinned: "已置顶", important: "重点标记" };
 
 function pageHref(search: Search, page: number) {
   const params = new URLSearchParams();
-  for (const key of ["owner", "status", "q", "country", "view"] as const) {
+  for (const key of ["owner", "status", "q", "country", "view", "createdBy"] as const) {
     if (search[key]) params.set(key, search[key]);
   }
   params.set("page", String(page));
@@ -48,6 +48,10 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   } else if (search.owner && /^\d+$/.test(search.owner)) {
     conditions.push("i.owner_id=?");
     values.push(Number(search.owner));
+  }
+  if (session.role === "INTAKE" && search.createdBy === "me") {
+    conditions.push("i.created_by=?");
+    values.push(session.id);
   }
   if (search.status && search.status in statuses) {
     conditions.push("i.status=?");
@@ -98,10 +102,10 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   return <>
     <div className="topline"><div><div className="title">询盘管理</div>
       <p className="subtle">{isSales ? "仅显示你当前负责的询盘；可按国家、进度、提醒和个人标记查找" : "查看并分配全部正式询盘；点击表格任意位置进入详情"}</p>
-    </div>{!isSales && <div className="actions"><form method="post" action="/inquiries/export">
+    </div>{!isSales && <div className="actions">{session.role==="LEADER"&&<form method="post" action="/inquiries/export">
       <input type="hidden" name="owner" value={search.owner || ""}/><input type="hidden" name="status" value={search.status || ""}/>
       <input type="hidden" name="q" value={keyword}/><button className="btn" type="submit">导出 CSV</button>
-    </form><Link className="btn btn-primary" href="/inquiries/new">＋ 录入询盘</Link></div>}</div>
+    </form>}<Link className="btn btn-primary" href="/inquiries/new">＋ 录入询盘</Link></div>}</div>
     <section className="panel">
       <form method="get" className="inquiry-filters">
         <label className="field">搜索询盘<input name="q" type="search" defaultValue={keyword} placeholder="编号、邮箱、客户、国家、电话、产品或需求" maxLength={100}/></label>
@@ -119,6 +123,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         {!isSales&&<label className="field">跟进提醒<select name="view" defaultValue={view}>
           <option value="all">全部</option><option value="overdue">已逾期</option>
         </select></label>}
+        {session.role==="INTAKE"&&<label className="field">录入范围<select name="createdBy" defaultValue={search.createdBy==="me"?"me":""}><option value="">全部询盘</option><option value="me">我录入的询盘</option></select></label>}
         <label className="field">状态<select name="status" defaultValue={search.status || ""}>
           <option value="">全部状态</option>{Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}
         </select></label>

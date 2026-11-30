@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { row, rows } from "@/lib/db";
 import { sources, statuses } from "@/lib/labels";
 
-type Item = { id:number; inquiry_no:string; primary_email:string; company:string|null; product_category:string; source:string; status:string; owner_name:string|null; updated_at:string; assigned_at?:string; accepted_at?:string; accept_method?:string; next_follow_up_at?:string; reminder_overdue_at?:string; last_follow_up_at?:string; acceptance_deadline?:string; is_due?:number; is_overdue?:number };
+type Item = { id:number; inquiry_no:string; primary_email:string; company:string|null; product_category:string; source:string; status:string; owner_name:string|null; created_at:string; updated_at:string; assigned_at?:string; accepted_at?:string; accept_method?:string; next_follow_up_at?:string; reminder_overdue_at?:string; last_follow_up_at?:string; acceptance_deadline?:string; is_due?:number; is_overdue?:number };
 type SalesSummary = { id:number; display_name:string; total:number; fresh:number; awaiting_first:number; first:number; second:number; third:number; ongoing:number; won:number; overdue:number };
 type SalesFlow = { id:number; display_name:string; received:number; retained:number; followed:number; unfollowed:number; transferred:number; unaccepted_transfers:number; pool_out:number; auto_returned:number };
 type WeeklyOverall = { new_count:number; assigned_count:number; follow_count:number; pool_count:number; won_count:number; won_amount:number };
@@ -11,6 +11,22 @@ type WeeklyRow = { label:string; inquiries:number; followups:number; won:number 
 
 export default async function Dashboard() {
   const s = await requireSession();
+  if (s.role === "INTAKE") {
+    const mine = row<{total:number;assigned:number;unassigned:number;pool:number;week:number}>(`SELECT COUNT(*) total,
+      SUM(CASE WHEN owner_id IS NOT NULL THEN 1 ELSE 0 END) assigned,
+      SUM(CASE WHEN status='UNASSIGNED' THEN 1 ELSE 0 END) unassigned,
+      SUM(CASE WHEN status IN ('NO_REPLY','PUBLIC_POOL') THEN 1 ELSE 0 END) pool,
+      SUM(CASE WHEN created_at>=date('now','localtime','weekday 0','-6 days') THEN 1 ELSE 0 END) week
+      FROM inquiries WHERE created_by=?`,s.id);
+    const ownRecent = rows<Item>(`SELECT i.*,c.primary_email,c.company,u.display_name owner_name
+      FROM inquiries i JOIN customers c ON c.id=i.customer_id LEFT JOIN users u ON u.id=i.owner_id
+      WHERE i.created_by=? ORDER BY i.created_at DESC,i.id DESC LIMIT 10`,s.id);
+    return <>
+      <div className="topline"><div><div className="title">{s.name} 的询盘工作台</div><p className="subtle">以下只统计你录入的询盘；询盘管理可查看并分配全部询盘。</p></div><Link className="btn btn-primary" href="/inquiries/new">＋ 录入询盘</Link></div>
+      <section className="cards"><div className="card"><span className="subtle">累计录入</span><div className="value">{mine?.total||0}</div></div><div className="card"><span className="subtle">本周录入</span><div className="value">{mine?.week||0}</div></div><div className="card"><span className="subtle">当前已分配</span><div className="value">{mine?.assigned||0}</div></div><div className="card"><span className="subtle">待分配 / 公海</span><div className="value">{mine?.unassigned||0} / {mine?.pool||0}</div></div></section>
+      <section className="panel"><div className="toolbar"><strong>我最近录入的询盘</strong><Link href="/inquiries?createdBy=me">查看我录入的全部询盘</Link></div><table className="table"><thead><tr><th>编号</th><th>客户邮箱</th><th>产品</th><th>负责人</th><th>状态</th><th>录入时间</th></tr></thead><tbody>{ownRecent.map(item=><tr key={item.id}><td><Link href={`/inquiries/${item.id}`}>{item.inquiry_no}</Link></td><td>{item.primary_email}</td><td>{item.product_category}</td><td>{item.owner_name||"待分配 / 公海"}</td><td>{statuses[item.status]||item.status}</td><td>{item.created_at.slice(0,16)}</td></tr>)}</tbody></table>{ownRecent.length===0&&<p className="subtle">还没有录入询盘。</p>}</section>
+    </>;
+  }
   const scope = s.role === "LEADER" ? "1=1" : "i.owner_id=?";
   const args = s.role === "LEADER" ? [] : [s.id];
   const stats = row<any>(`SELECT COUNT(*) total,

@@ -1,10 +1,10 @@
 "use server";
 
-import { requireLeader } from "@/lib/auth";
+import { requireIntake } from "@/lib/auth";
 import { db, row } from "@/lib/db";
 
 export async function checkExistingEmail(emailInput: string) {
-  await requireLeader();
+  await requireIntake();
   const email = emailInput.trim().toLowerCase();
   if (!email.includes("@")) return { count: 0, inquiries: [] };
   const customer = row<{ id: number }>("SELECT id FROM customers WHERE primary_email=? COLLATE NOCASE", email);

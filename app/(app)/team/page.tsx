@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireLeader } from "@/lib/auth";
 import { rows } from "@/lib/db";
-import { createAdminAccount, createSalesAccount, setSalesAssignable } from "./actions";
+import { createAdminAccount, createIntakeAccounts, createSalesAccount, setSalesAssignable } from "./actions";
 
 type TeamUser = {
   id: number;
@@ -12,6 +12,7 @@ type TeamUser = {
   active: number;
   assignable: number;
   inquiries: number;
+  created_count: number;
   won: number;
   amount: number;
 };
@@ -19,12 +20,14 @@ type TeamUser = {
 export default async function Team() {
   await requireLeader();
   const users = rows<TeamUser>(`SELECT u.id,u.username,u.display_name,u.role,u.level,u.active,u.assignable,
+    (SELECT COUNT(*) FROM inquiries created WHERE created.created_by=u.id) created_count,
     COUNT(i.id) inquiries,SUM(CASE WHEN i.status='WON' THEN 1 ELSE 0 END) won,
     COALESCE(SUM(CASE WHEN i.status='WON' THEN i.deal_amount ELSE 0 END),0) amount
     FROM users u LEFT JOIN inquiries i ON i.owner_id=u.id
     GROUP BY u.id ORDER BY u.role DESC,u.id`);
   const sales = users.filter((user) => user.role === "SALES");
-  const admins = users.filter((user) => user.role === "LEADER");
+  const admins = users.filter((user) => user.role === "LEADER" && user.level !== "INTAKE");
+  const intake = users.filter((user) => user.role === "LEADER" && user.level === "INTAKE");
 
   return <>
     <div className="topline"><div><div className="title">人员管理</div><p className="subtle">观察账号保留业务员界面，但不会出现在分配和内部转交目标中。</p></div></div>
@@ -40,6 +43,11 @@ export default async function Team() {
         </tr>)}</tbody>
       </table>
       <p className="subtle">现有询盘不会自动转出观察账号；点击“现负责询盘”可查看并重新分配。</p>
+    </section>
+    <section className="panel"><strong>询盘录入与分配账号</strong><p className="subtle">可查看全部询盘、录入并分配给业务员；工作台只统计本人录入的询盘。不能导出、修改系统设置或管理人员。</p>
+      <table className="table"><thead><tr><th>登录账号</th><th>本人录入</th><th>状态</th></tr></thead><tbody>{intake.map(user=><tr key={user.id}><td>{user.username}</td><td>{user.created_count} 条</td><td>{user.active?"启用":"停用"}</td></tr>)}</tbody></table>
+      {["dang","lee","haiyang"].some(username=>!users.some(user=>user.username===username))&&<form action={createIntakeAccounts} className="actions"><label className="field">缺少账号共用的初始密码<input name="password" type="password" minLength={8} required autoComplete="new-password"/></label><button className="btn btn-primary">创建缺少的账号</button></form>}
+      <p className="subtle">创建后请让三人首次登录后到“账号与密码”分别修改自己的密码。</p>
     </section>
     <section className="panel"><strong>管理员账号</strong>
       <table className="table"><thead><tr><th>姓名</th><th>登录账号</th><th>状态</th></tr></thead>

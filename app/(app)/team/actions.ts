@@ -51,6 +51,32 @@ export async function createAdminAccount(formData: FormData) {
   revalidatePath("/settings/password");
 }
 
+export async function createIntakeAccounts(formData: FormData) {
+  const leader = await requireLeader();
+  const usernames = ["dang", "lee", "haiyang"];
+  const password = String(formData.get("password") || "");
+  if (password.length < 8) throw new Error("初始密码至少需要8位");
+  const conflicts = usernames.filter(username => row<{id:number}>("SELECT id FROM users WHERE username=? AND NOT (role='LEADER' AND level='INTAKE')", username));
+  if (conflicts.length) throw new Error(`这些账号名已被其他角色使用：${conflicts.join("、")}`);
+  const missing = usernames.filter(username => !row("SELECT 1 FROM users WHERE username=?", username));
+  if (!missing.length) throw new Error("三个账号都已存在");
+  const passwordHash = bcrypt.hashSync(password, 10);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const username of missing) {
+      const result = db.prepare("INSERT INTO users(username,display_name,password_hash,role,level,assignable) VALUES(?,?,?,'LEADER','INTAKE',0)")
+        .run(username, username, passwordHash);
+      audit(leader.id, "CREATE", "USER", Number(result.lastInsertRowid), `创建询盘录入分配账号 ${username}`);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  revalidatePath("/team");
+  revalidatePath("/settings/password");
+}
+
 export async function setSalesAssignable(formData: FormData) {
   const leader = await requireLeader();
   const id = Number(formData.get("id"));

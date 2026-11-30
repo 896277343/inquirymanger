@@ -10,7 +10,7 @@ type PoolInquiry = {
 };
 
 export async function syncPublicPoolBatch(limit = 50, inquiryId?: number) {
-  const leader = row<{id:number}>("SELECT id FROM users WHERE role='LEADER' AND active=1 ORDER BY id LIMIT 1");
+  const leader = row<{id:number}>("SELECT id FROM users WHERE role='LEADER' AND level<>'INTAKE' AND active=1 ORDER BY id LIMIT 1");
   const base = row<{value:string}>("SELECT value FROM app_settings WHERE key='crm_base_url'")?.value;
   const mapping = leader && row<{crm_username:string;crm_password:string}>("SELECT crm_username,crm_password FROM crm_user_mappings WHERE user_id=?", leader.id);
   if (!leader || !base || !mapping?.crm_username || !mapping.crm_password) {

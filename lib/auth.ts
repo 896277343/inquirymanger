@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { redirect } from "next/navigation";
 
 const key = new TextEncoder().encode(process.env.AUTH_SECRET || "sf6-inquiry-local-secret-change-me");
-export type Session = { id: number; username: string; name: string; role: "LEADER" | "SALES" };
+export type Session = { id: number; username: string; name: string; role: "LEADER" | "SALES" | "INTAKE" };
 
 export async function createSession(session: Session) {
   const token = await new SignJWT(session).setProtectedHeader({ alg: "HS256" }).setExpirationTime("12h").sign(key);
@@ -25,5 +25,11 @@ export async function requireSession() {
 export async function requireLeader() {
   const session = await requireSession();
   if (session.role !== "LEADER") redirect("/dashboard");
+  return session;
+}
+
+export async function requireIntake() {
+  const session = await requireSession();
+  if (session.role !== "LEADER" && session.role !== "INTAKE") redirect("/dashboard");
   return session;
 }

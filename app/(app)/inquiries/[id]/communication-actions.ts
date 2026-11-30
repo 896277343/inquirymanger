@@ -116,6 +116,7 @@ export async function moveNoReplyToPool(formData: FormData) {
 
 export async function markInquiryWon(formData: FormData) {
   const session = await requireSession();
+  if (session.role === "INTAKE") throw new Error("录入分配账号不能修改成交状态");
   const id = Number(formData.get("id"));
   const rawAmount = String(formData.get("amount") || "").trim();
   const amount = rawAmount ? Number(rawAmount) : null;
