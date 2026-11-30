@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireLeader } from "@/lib/auth";
+import { requireIntake } from "@/lib/auth";
 import { row, rows } from "@/lib/db";
 import { products, sources } from "@/lib/labels";
 import { ignoreSubmission, importSubmission } from "./actions";
@@ -7,7 +7,7 @@ import { ignoreSubmission, importSubmission } from "./actions";
 type Submission = { id:number; external_id:string; site:string; page_url:string; name:string; email:string; company:string; country:string; phone:string; product:string; message:string; submitted_at:string; created_at:string; status:string; inquiry_id:number|null };
 
 export default async function InboundPage({searchParams}:{searchParams:Promise<{page?:string;status?:string}>}) {
-  await requireLeader();
+  await requireIntake();
   const search = await searchParams;
   const status = search.status === "IMPORTED" || search.status === "IGNORED" ? search.status : "PENDING";
   const total = row<{n:number}>("SELECT COUNT(*) n FROM inbound_submissions WHERE status=?", status)?.n || 0;

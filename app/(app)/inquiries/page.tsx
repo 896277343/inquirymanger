@@ -8,10 +8,11 @@ import { toggleInquiryFlag } from "./flag-actions";
 type Item = {
   id: number; inquiry_no: string; primary_email: string; name: string | null;
   company: string | null; country: string | null; product_category: string;
-  source: string; status: string; owner_id: number | null; owner_name: string | null;
+  source: string; status: string; owner_id: number | null; owner_name: string | null; creator_name: string | null;
   created_at: string; next_follow_up_at: string | null; pinned: number; important: number; is_overdue: number;
 };
 type Salesperson = { id: number; display_name: string };
+type Creator = { id: number; display_name: string };
 type Search = { owner?: string; status?: string; q?: string; country?: string; view?: string; createdBy?: string; page?: string };
 const PAGE_SIZE = 30;
 const OWNER_COLORS = ["#f3f8ff", "#fff8ed", "#f1fbf5", "#fff3f6", "#f7f3ff", "#f2fbfc"];
@@ -31,6 +32,8 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   const search = await searchParams;
   const isSales = session.role === "SALES";
   const salespeople = !isSales ? rows<Salesperson>("SELECT id,display_name FROM users WHERE role='SALES' AND active=1 ORDER BY id") : [];
+  const creators = rows<Creator>(`SELECT DISTINCT u.id,u.display_name FROM inquiries i JOIN users u ON u.id=i.created_by
+    ${isSales?"WHERE i.owner_id=?":""} ORDER BY u.display_name,u.id`,...(isSales?[session.id]:[]));
   const countries = isSales ? rows<{ country: string }>(`SELECT DISTINCT trim(c.country) country
     FROM inquiries i JOIN customers c ON c.id=i.customer_id
     WHERE i.owner_id=? AND trim(COALESCE(c.country,''))<>''
@@ -49,9 +52,12 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
     conditions.push("i.owner_id=?");
     values.push(Number(search.owner));
   }
-  if (session.role === "INTAKE" && search.createdBy === "me") {
+  if (search.createdBy === "me") {
     conditions.push("i.created_by=?");
     values.push(session.id);
+  } else if (search.createdBy && /^\d+$/.test(search.createdBy) && creators.some(user=>user.id===Number(search.createdBy))) {
+    conditions.push("i.created_by=?");
+    values.push(Number(search.createdBy));
   }
   if (search.status && search.status in statuses) {
     conditions.push("i.status=?");
@@ -92,10 +98,10 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
     : view === "due" || view === "overdue" ? "COALESCE(f.pinned,0) DESC,i.next_follow_up_at ASC,i.id ASC"
     : "COALESCE(f.pinned,0) DESC,i.created_at DESC,i.id DESC";
   const list = rows<Item>(`SELECT i.*,c.primary_email,c.name,c.company,c.country,
-    u.display_name owner_name,COALESCE(f.pinned,0) pinned,COALESCE(f.important,0) important,
+    u.display_name owner_name,creator.display_name creator_name,COALESCE(f.pinned,0) pinned,COALESCE(f.important,0) important,
     CASE WHEN COALESCE(i.reminder_overdue_at,i.next_follow_up_at)<=datetime('now','localtime')
       AND i.status NOT IN ('WON','LOST') THEN 1 ELSE 0 END is_overdue
-    FROM inquiries i ${join} LEFT JOIN users u ON u.id=i.owner_id ${where}
+    FROM inquiries i ${join} LEFT JOIN users u ON u.id=i.owner_id LEFT JOIN users creator ON creator.id=i.created_by ${where}
     ORDER BY ${order}
     LIMIT ? OFFSET ?`, ...values, PAGE_SIZE, offset);
 
@@ -104,7 +110,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
       <p className="subtle">{isSales ? "仅显示你当前负责的询盘；可按国家、进度、提醒和个人标记查找" : "查看并分配全部正式询盘；点击表格任意位置进入详情"}</p>
     </div>{!isSales && <div className="actions">{session.role==="LEADER"&&<form method="post" action="/inquiries/export">
       <input type="hidden" name="owner" value={search.owner || ""}/><input type="hidden" name="status" value={search.status || ""}/>
-      <input type="hidden" name="q" value={keyword}/><button className="btn" type="submit">导出 CSV</button>
+      <input type="hidden" name="q" value={keyword}/><input type="hidden" name="createdBy" value={search.createdBy||""}/><button className="btn" type="submit">导出 CSV</button>
     </form>}<Link className="btn btn-primary" href="/inquiries/new">＋ 录入询盘</Link></div>}</div>
     <section className="panel">
       <form method="get" className="inquiry-filters">
@@ -123,7 +129,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         {!isSales&&<label className="field">跟进提醒<select name="view" defaultValue={view}>
           <option value="all">全部</option><option value="overdue">已逾期</option>
         </select></label>}
-        {session.role==="INTAKE"&&<label className="field">录入范围<select name="createdBy" defaultValue={search.createdBy==="me"?"me":""}><option value="">全部询盘</option><option value="me">我录入的询盘</option></select></label>}
+        <label className="field">录入人<select name="createdBy" defaultValue={search.createdBy||""}><option value="">全部录入人</option>{!isSales&&<option value="me">我录入的询盘</option>}{creators.map(user=><option value={user.id} key={user.id}>{user.display_name}</option>)}</select></label>
         <label className="field">状态<select name="status" defaultValue={search.status || ""}>
           <option value="">全部状态</option>{Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}
         </select></label>
@@ -131,7 +137,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         <span className="subtle">共 {total} 条，每页 {PAGE_SIZE} 条</span>
       </form>
       <div style={{overflowX:"auto"}}><table className="table"><thead><tr>
-        {isSales && <th>我的标记</th>}<th>编号</th><th>客户/邮箱</th><th>国家/地区</th><th>产品</th><th>来源</th><th>负责人</th><th>状态</th><th>下次提醒</th><th>录入时间</th>
+        {isSales && <th>我的标记</th>}<th>编号</th><th>客户/邮箱</th><th>国家/地区</th><th>产品</th><th>来源</th><th>录入人</th><th>负责人</th><th>状态</th><th>下次提醒</th><th>录入时间</th>
       </tr></thead><tbody>{list.map(item=><InquiryTableRow key={item.id} href={`/inquiries/${item.id}`}
         style={{background:item.important?"#fff4d9":item.owner_id?OWNER_COLORS[item.owner_id%OWNER_COLORS.length]:"#f4f5f7"}}>
         {isSales && <td><div className="flag-actions">
@@ -142,7 +148,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         </div></td>}
         <td><strong>{item.inquiry_no}</strong></td>
         <td>{item.company||item.name||item.primary_email}<br/><small className="subtle">{item.primary_email}</small></td>
-        <td>{item.country||"—"}</td><td>{item.product_category}</td><td>{sources[item.source]}</td>
+        <td>{item.country||"—"}</td><td>{item.product_category}</td><td>{sources[item.source]}</td><td>{item.creator_name||"—"}</td>
         <td>{item.status==="NO_REPLY"||item.status==="PUBLIC_POOL"?"公海":item.owner_name||"待分配"}</td>
         <td><span className="badge">{statuses[item.status]}</span></td>
         <td>{item.next_follow_up_at?.slice(0,16)||"—"} {Boolean(item.is_overdue)&&<span className="badge">已逾期</span>}</td><td>{item.created_at.slice(0,16)}</td>
