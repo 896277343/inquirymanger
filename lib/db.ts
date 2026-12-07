@@ -44,6 +44,7 @@ db.exec(`
     source TEXT NOT NULL CHECK(source IN ('GOOGLE_ADS','ORGANIC','LIVE_CHAT')),
     product_category TEXT NOT NULL,
     requirement TEXT NOT NULL,
+    intake_priority INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'UNASSIGNED',
     owner_id INTEGER REFERENCES users(id),
     assigned_at TEXT,
@@ -229,6 +230,7 @@ ensureInquiryColumn("ALTER TABLE crm_syncs ADD COLUMN crm_pool_last_error TEXT")
 ensureInquiryColumn("ALTER TABLE email_templates ADD COLUMN stage INTEGER NOT NULL DEFAULT 1");
 ensureInquiryColumn("ALTER TABLE email_templates ADD COLUMN body_html TEXT");
 ensureInquiryColumn("ALTER TABLE email_send_events ADD COLUMN body_html TEXT");
+ensureInquiryColumn("ALTER TABLE inquiries ADD COLUMN intake_priority INTEGER NOT NULL DEFAULT 0");
 
 db.exec("BEGIN IMMEDIATE");
 try {

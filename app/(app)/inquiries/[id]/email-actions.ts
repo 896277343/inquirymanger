@@ -6,6 +6,7 @@ import { audit, db, row } from "@/lib/db";
 import { mailContext, plainTextToHtml, renderMailHtml, renderMailText } from "@/lib/mail-template";
 import { cleanMailHtml } from "@/lib/mail-html";
 import { emailStageName, nextEmailStage } from "@/lib/email-stage";
+import { isWhatsAppOnly } from "@/lib/contact";
 import { decryptSecret } from "@/lib/secrets";
 import { createSmtpTransport, DEVELOPMENT_CC, validMailAddress } from "@/lib/smtp";
 
@@ -75,6 +76,7 @@ export async function sendDevelopmentEmail(formData: FormData) {
       c.primary_email,c.name customer_name,c.company,i.product_category,i.requirement
       FROM inquiries i JOIN customers c ON c.id=i.customer_id WHERE i.id=?`, id);
     if (!inquiry || inquiry.owner_id !== session.id) throw new Error("该询盘不归你负责");
+    if (isWhatsAppOnly(inquiry.primary_email)) throw new Error("该询盘没有真实客户邮箱，不能一键发信");
     stage = nextEmailStage(id, inquiry.status, inquiry.accepted_at) || 0;
     if (!stage) throw new Error("请先接受询盘，或当前阶段不属于前三次邮件沟通");
     toEmail = inquiry.primary_email.trim().toLowerCase();

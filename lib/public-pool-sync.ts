@@ -1,5 +1,6 @@
 import { audit, db, row, rows } from "./db";
 import { decryptSecret } from "./secrets";
+import { WHATSAPP_EMAIL_SUFFIX } from "./contact";
 import { putWukongCustomerInPool, syncToWukong } from "./wukong";
 
 type PoolInquiry = {
@@ -23,9 +24,9 @@ export async function syncPublicPoolBatch(limit = 50, inquiryId?: number) {
     FROM inquiries i JOIN customers c ON c.id=i.customer_id
     LEFT JOIN crm_syncs cs ON cs.inquiry_id=i.id
     WHERE i.owner_id IS NULL AND i.status IN ('NO_REPLY','PUBLIC_POOL')
-      AND cs.crm_pool_synced_at IS NULL AND (? IS NULL OR i.id = ?)
+      AND cs.crm_pool_synced_at IS NULL AND c.primary_email NOT LIKE ? AND (? IS NULL OR i.id = ?)
     ORDER BY CASE WHEN cs.crm_pool_last_error IS NULL THEN 0 ELSE 1 END, i.id ASC LIMIT ?`,
-    inquiryId ?? null, inquiryId ?? null, Math.min(Math.max(1, limit), 50));
+    `%${WHATSAPP_EMAIL_SUFFIX}`, inquiryId ?? null, inquiryId ?? null, Math.min(Math.max(1, limit), 50));
   let synced = 0;
   let failed = 0;
   for (const inquiry of inquiries) {

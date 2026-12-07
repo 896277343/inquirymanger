@@ -3,13 +3,14 @@ import { InquiryTableRow } from "@/components/inquiry-table-row";
 import { requireSession } from "@/lib/auth";
 import { row, rows } from "@/lib/db";
 import { sources, statuses } from "@/lib/labels";
+import { contactLabel } from "@/lib/contact";
 import { toggleInquiryFlag } from "./flag-actions";
 
 type Item = {
-  id: number; inquiry_no: string; primary_email: string; name: string | null;
+  id: number; inquiry_no: string; primary_email: string; name: string | null; phone:string|null;
   company: string | null; country: string | null; product_category: string;
   source: string; status: string; owner_id: number | null; owner_name: string | null; creator_name: string | null;
-  created_at: string; next_follow_up_at: string | null; pinned: number; important: number; is_overdue: number;
+  created_at: string; next_follow_up_at: string | null; pinned: number; important: number; intake_priority:number; is_overdue: number;
 };
 type Salesperson = { id: number; display_name: string };
 type Creator = { id: number; display_name: string };
@@ -97,7 +98,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
     : view === "pending" ? "COALESCE(f.pinned,0) DESC,i.assigned_at ASC,i.id ASC"
     : view === "due" || view === "overdue" ? "COALESCE(f.pinned,0) DESC,i.next_follow_up_at ASC,i.id ASC"
     : "COALESCE(f.pinned,0) DESC,i.created_at DESC,i.id DESC";
-  const list = rows<Item>(`SELECT i.*,c.primary_email,c.name,c.company,c.country,
+  const list = rows<Item>(`SELECT i.*,c.primary_email,c.name,c.company,c.country,c.phone,
     u.display_name owner_name,creator.display_name creator_name,COALESCE(f.pinned,0) pinned,COALESCE(f.important,0) important,
     CASE WHEN COALESCE(i.reminder_overdue_at,i.next_follow_up_at)<=datetime('now','localtime')
       AND i.status NOT IN ('WON','LOST') THEN 1 ELSE 0 END is_overdue
@@ -146,8 +147,8 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
           <form action={toggleInquiryFlag}><input type="hidden" name="inquiryId" value={item.id}/><input type="hidden" name="flag" value="important"/>
             <button className={`btn flag-button ${item.important?"flag-active":""}`} type="submit" aria-label={item.important?"取消重点标记":"标记重点"} title={item.important?"取消重点标记":"标记重点"}>{item.important?"★ 重点":"☆ 标记"}</button></form>
         </div></td>}
-        <td><strong>{item.inquiry_no}</strong></td>
-        <td>{item.company||item.name||item.primary_email}<br/><small className="subtle">{item.primary_email}</small></td>
+        <td><strong>{item.inquiry_no}</strong>{!isSales&&Boolean(item.intake_priority)&&<><br/><small className="badge">内部重点</small></>}</td>
+        <td>{item.company||item.name||contactLabel(item.primary_email,item.phone)}<br/><small className="subtle">{contactLabel(item.primary_email,item.phone)}</small></td>
         <td>{item.country||"—"}</td><td>{item.product_category}</td><td>{sources[item.source]}</td><td>{item.creator_name||"—"}</td>
         <td>{item.status==="NO_REPLY"||item.status==="PUBLIC_POOL"?"公海":item.owner_name||"待分配"}</td>
         <td><span className="badge">{statuses[item.status]}</span></td>

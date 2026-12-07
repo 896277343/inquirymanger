@@ -10,6 +10,7 @@ const empty = { email: "", name: "", company: "", country: "", phone: "", produc
 type Existing = Awaited<ReturnType<typeof checkExistingEmail>>;
 
 export function InquiryForm() {
+  const [contactChannel, setContactChannel] = useState<"EMAIL" | "WHATSAPP">("EMAIL");
   const [raw, setRaw] = useState("");
   const [form, setForm] = useState(empty);
   const [message, setMessage] = useState("");
@@ -46,6 +47,7 @@ export function InquiryForm() {
       const result = await analyzeInquiry(raw);
       if (result.ok) {
         setForm(result.data);
+        if (!result.data.email && result.data.phone) setContactChannel("WHATSAPP");
         setMessage("识别完成，请核对后保存。");
       } else setMessage(result.error);
     });
@@ -61,17 +63,19 @@ export function InquiryForm() {
     </section>
     <form action={createInquiry} className="panel">
       <div className="toolbar"><strong>第二步：核对并保存</strong><span className="subtle">AI不会直接创建询盘</span></div>
+      <label className="field">主要联系方式<select name="contactChannel" value={contactChannel} onChange={event => setContactChannel(event.target.value as "EMAIL" | "WHATSAPP")}><option value="EMAIL">客户邮箱</option><option value="WHATSAPP">WhatsApp（无客户邮箱）</option></select></label>
+      {contactChannel==="WHATSAPP"&&<p className="subtle">WhatsApp 群聊号码可能属于群管理员或多人共用。请核对号码，并填写联系人或公司以便辨认客户；系统不会仅凭号码自动合并客户。未补充真实邮箱前，无法使用一键邮件和 CRM 建档。</p>}
       <div className="grid2">
-        <label className="field">客户邮箱 *<input name="email" type="email" required value={form.email} onChange={(event) => set("email", event.target.value)} /></label>
+        {contactChannel==="EMAIL"&&<label className="field">客户邮箱 *<input name="email" type="email" required value={form.email} onChange={(event) => set("email", event.target.value)} /></label>}
         <label className="field">联系人<input name="name" value={form.name} onChange={(event) => set("name", event.target.value)} /></label>
         <label className="field">公司名称<input name="company" value={form.company} onChange={(event) => set("company", event.target.value)} /></label>
         <label className="field">国家/地区<input name="country" value={form.country} onChange={(event) => set("country", event.target.value)} /></label>
-        <label className="field">联系电话 / WhatsApp<input name="phone" value={form.phone} onChange={(event) => set("phone", event.target.value)} /></label>
+        <label className="field">{contactChannel==="WHATSAPP"?"WhatsApp 号码 *":"联系电话 / WhatsApp"}<input name="phone" required={contactChannel==="WHATSAPP"} value={form.phone} onChange={(event) => set("phone", event.target.value)} /></label>
         <label className="field">询盘来源<select name="source">{Object.entries(sources).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         <label className="field">产品分类<select name="product" value={form.product} onChange={(event) => set("product", event.target.value)}>{products.map((product) => <option key={product}>{product}</option>)}</select></label>
       </div>
-      {checking && <p className="subtle">正在检查邮箱历史询盘…</p>}
-      {!checking && existing && existing.count > 0 && <div className="panel" style={{ background: "#fff8e8", marginBottom: 16 }}>
+      {contactChannel==="EMAIL"&&checking && <p className="subtle">正在检查邮箱历史询盘…</p>}
+      {contactChannel==="EMAIL"&&!checking && existing && existing.count > 0 && <div className="panel" style={{ background: "#fff8e8", marginBottom: 16 }}>
         <strong>已有客户：此邮箱已有 {existing.count} 条询盘</strong>
         <p className="subtle">请核对是否为同一客户的新需求。保存后会新增一条询盘，并关联到这个客户。</p>
         <ul>{existing.inquiries.map((inquiry) => <li key={inquiry.id}>
@@ -81,6 +85,7 @@ export function InquiryForm() {
       </div>}
       <label className="field">客户明确需求 *<textarea name="requirement" required value={form.requirement} onChange={(event) => set("requirement", event.target.value)} /></label>
       <label className="field">客户备注<textarea name="note" value={form.note} onChange={(event) => set("note", event.target.value)} /></label>
+      <label><input type="checkbox" name="intakePriority" value="yes"/> 分配时重点跟进（仅领导和录入分配账号可见）</label>
       <button className="btn btn-primary">确认并保存询盘</button>
     </form>
   </>;
