@@ -64,7 +64,7 @@ export function InquiryForm() {
     <form action={createInquiry} className="panel">
       <div className="toolbar"><strong>第二步：核对并保存</strong><span className="subtle">AI不会直接创建询盘</span></div>
       <label className="field">主要联系方式<select name="contactChannel" value={contactChannel} onChange={event => setContactChannel(event.target.value as "EMAIL" | "WHATSAPP")}><option value="EMAIL">客户邮箱</option><option value="WHATSAPP">WhatsApp（无客户邮箱）</option></select></label>
-      {contactChannel==="WHATSAPP"&&<p className="subtle">WhatsApp 群聊号码可能属于群管理员或多人共用。请核对号码，并填写联系人或公司以便辨认客户；系统不会仅凭号码自动合并客户。未补充真实邮箱前，无法使用一键邮件和 CRM 建档。</p>}
+      {contactChannel==="WHATSAPP"&&<p className="subtle">只知道 WhatsApp 号码也可以录入；如果知道联系人、公司或群名，请一并填写以便辨认。群聊号码可能属于群管理员或多人共用，系统不会仅凭号码自动合并客户。未补充真实邮箱前，无法使用一键邮件和 CRM 建档。</p>}
       <div className="grid2">
         {contactChannel==="EMAIL"&&<label className="field">客户邮箱 *<input name="email" type="email" required value={form.email} onChange={(event) => set("email", event.target.value)} /></label>}
         <label className="field">联系人<input name="name" value={form.name} onChange={(event) => set("name", event.target.value)} /></label>

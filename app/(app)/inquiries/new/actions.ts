@@ -14,7 +14,7 @@ export async function createInquiry(formData:FormData){
   const requirement=String(formData.get("requirement")||"").trim();
   const priority=formData.get("intakePriority")==="yes"?1:0;
   if(!whatsappOnly&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredEmail))throw new Error("请填写有效客户邮箱");
-  if(whatsappOnly&&(!phone||!name&&!company))throw new Error("WhatsApp 询盘请填写号码，以及联系人或公司名称");
+  if(whatsappOnly&&!phone)throw new Error("WhatsApp 询盘请填写号码");
   if(!(source in sources)||!products.includes(product)||!requirement)throw new Error("请填写来源、产品分类和客户需求");
   const email=whatsappOnly?`wa-${randomUUID()}${WHATSAPP_EMAIL_SUFFIX}`:enteredEmail;
   db.exec("BEGIN IMMEDIATE");
