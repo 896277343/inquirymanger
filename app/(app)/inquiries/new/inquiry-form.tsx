@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { analyzeInquiry, createInquiry } from "./actions";
 import { checkExistingEmail } from "./email-check";
-import { products, sources } from "@/lib/labels";
+import { productLabel, products, sources } from "@/lib/labels";
 
 const empty = { email: "", name: "", company: "", country: "", phone: "", product: products[0], requirement: "", note: "" };
 type Existing = Awaited<ReturnType<typeof checkExistingEmail>>;
@@ -72,7 +72,7 @@ export function InquiryForm() {
         <label className="field">国家/地区<input name="country" value={form.country} onChange={(event) => set("country", event.target.value)} /></label>
         <label className="field">{contactChannel==="WHATSAPP"?"WhatsApp 号码 *":"联系电话 / WhatsApp"}<input name="phone" required={contactChannel==="WHATSAPP"} value={form.phone} onChange={(event) => set("phone", event.target.value)} /></label>
         <label className="field">询盘来源<select name="source">{Object.entries(sources).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-        <label className="field">产品分类<select name="product" value={form.product} onChange={(event) => set("product", event.target.value)}>{products.map((product) => <option key={product}>{product}</option>)}</select></label>
+        <label className="field">产品分类<select name="product" value={form.product} onChange={(event) => set("product", event.target.value)}>{products.map((product) => <option key={product} value={product}>{productLabel(product)}</option>)}</select></label>
       </div>
       {contactChannel==="EMAIL"&&checking && <p className="subtle">正在检查邮箱历史询盘…</p>}
       {contactChannel==="EMAIL"&&!checking && existing && existing.count > 0 && <div className="panel" style={{ background: "#fff8e8", marginBottom: 16 }}>
@@ -80,7 +80,7 @@ export function InquiryForm() {
         <p className="subtle">请核对是否为同一客户的新需求。保存后会新增一条询盘，并关联到这个客户。</p>
         <ul>{existing.inquiries.map((inquiry) => <li key={inquiry.id}>
           <Link href={`/inquiries/${inquiry.id}`} target="_blank" rel="noopener noreferrer">{inquiry.inquiry_no}</Link>
-          {" · "}{inquiry.product_category}{" · "}{inquiry.created_at.slice(0, 16)}
+          {" · "}{productLabel(inquiry.product_category)}{" · "}{inquiry.created_at.slice(0, 16)}
         </li>)}</ul>
       </div>}
       <label className="field">客户明确需求 *<textarea name="requirement" required value={form.requirement} onChange={(event) => set("requirement", event.target.value)} /></label>

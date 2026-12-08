@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { getClientSession, jsonError, jsonOk } from "@/lib/client-auth";
 import { rows } from "@/lib/db";
-import { sources, statuses } from "@/lib/labels";
+import { productLabel, sources, statuses } from "@/lib/labels";
 import { isWhatsAppOnly } from "@/lib/contact";
 
 type InquiryRow = {
@@ -127,7 +127,8 @@ export async function GET(req: NextRequest) {
       company: item.company || "",
       country: item.country || "",
       phone: item.phone || "",
-      productCategory: item.product_category,
+      productCategory: productLabel(item.product_category),
+      productCategoryCode: item.product_category,
       requirement: item.requirement,
       source: item.source,
       sourceLabel: sources[item.source] || item.source,

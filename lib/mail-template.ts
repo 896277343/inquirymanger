@@ -1,3 +1,5 @@
+import { mailProductLabel } from "./labels";
+
 export const mailVariables = ["客户姓名", "公司名称", "产品分类", "客户需求", "业务员姓名", "客户邮箱", "询盘编号"] as const;
 
 export type MailContext = Record<(typeof mailVariables)[number], string>;
@@ -35,7 +37,7 @@ export function mailContext(input: {
   return {
     客户姓名: input.customerName?.trim() || "Customer",
     公司名称: input.company?.trim() || "",
-    产品分类: input.product,
+    产品分类: mailProductLabel(input.product),
     客户需求: input.requirement,
     业务员姓名: input.senderName,
     客户邮箱: input.email,

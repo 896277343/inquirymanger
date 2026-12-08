@@ -1,6 +1,6 @@
 import { requireLeader } from "@/lib/auth";
 import { audit, rows } from "@/lib/db";
-import { sources, statuses } from "@/lib/labels";
+import { productLabel, sources, statuses } from "@/lib/labels";
 import { isWhatsAppOnly } from "@/lib/contact";
 
 type ExportRow = {
@@ -31,7 +31,7 @@ export async function POST(request:Request){
   const data=rows<ExportRow>(`SELECT i.inquiry_no,c.primary_email,c.name,c.company,c.country,c.phone,i.source,i.product_category,i.requirement,i.status,u.display_name owner_name,creator.display_name creator_name,i.assigned_at,i.accepted_at,i.next_follow_up_at,i.created_at FROM inquiries i JOIN customers c ON c.id=i.customer_id LEFT JOIN users u ON u.id=i.owner_id LEFT JOIN users creator ON creator.id=i.created_by ${where} ORDER BY i.created_at DESC`,...values);
   const header=["询盘编号","客户邮箱","联系人","公司名称","国家/地区","电话/WhatsApp","询盘来源","产品分类","客户需求","录入人","负责人","当前状态","分配时间","接受时间","下次跟进","录入时间"];
   const body=data.map(item=>[
-    item.inquiry_no,isWhatsAppOnly(item.primary_email)?"":item.primary_email,item.name,item.company,item.country,item.phone,sources[item.source]||item.source,item.product_category,item.requirement,item.creator_name,
+    item.inquiry_no,isWhatsAppOnly(item.primary_email)?"":item.primary_email,item.name,item.company,item.country,item.phone,sources[item.source]||item.source,productLabel(item.product_category),item.requirement,item.creator_name,
     item.status==="NO_REPLY"||item.status==="PUBLIC_POOL"?"公海":item.owner_name||"待分配",statuses[item.status]||item.status,item.assigned_at,item.accepted_at,item.next_follow_up_at,item.created_at,
   ].map(csvCell).join(","));
   const csv=`\uFEFF${header.map(csvCell).join(",")}\r\n${body.join("\r\n")}`;

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { getClientSession, jsonError, jsonOk } from "@/lib/client-auth";
 import { row, rows } from "@/lib/db";
-import { sources, statuses } from "@/lib/labels";
+import { productLabel, sources, statuses } from "@/lib/labels";
 import { isWhatsAppOnly } from "@/lib/contact";
 import { emailStageName, nextEmailStage } from "@/lib/email-stage";
 import { mailContext, plainTextToHtml, renderMailHtml, renderMailText } from "@/lib/mail-template";
@@ -115,7 +115,8 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
       note: q.note || "",
       source: q.source,
       sourceLabel: sources[q.source] || q.source,
-      productCategory: q.product_category,
+      productCategory: productLabel(q.product_category),
+      productCategoryCode: q.product_category,
       requirement: q.requirement,
       status: q.status,
       statusLabel: statuses[q.status] || q.status,

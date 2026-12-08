@@ -8,3 +8,23 @@ export const statuses: Record<string, string> = {
   PAUSED: "暂停跟进（历史）", LOST: "已丢单（历史）"
 };
 export const products = ["中大型SF6回收车", "小型SF6回收车", "SF6分析仪", "仪表类", "充气管跟接头", "非自营产品", "氢气产品", "其他"];
+
+// Keep the stored category values stable: existing inquiries and Wukong CRM options use them.
+export const productEnglishLabels: Record<string, string> = {
+  "中大型SF6回收车": "Medium & Large SF6 Gas Recovery Carts",
+  "小型SF6回收车": "Compact SF6 Gas Recovery Carts",
+  "SF6分析仪": "SF6 Gas Analyzers",
+  "仪表类": "Measurement & Monitoring Instruments",
+  "充气管跟接头": "SF6 Filling Hoses & Couplings",
+  "非自营产品": "Third-Party Products",
+  "氢气产品": "Hydrogen Equipment & Instruments",
+  "其他": "Other Products"
+};
+
+export function productLabel(value: string): string {
+  return productEnglishLabels[value] || value;
+}
+
+export function mailProductLabel(value: string): string {
+  return value === "非自营产品" || value === "其他" ? "the product you inquired about" : productLabel(value);
+}

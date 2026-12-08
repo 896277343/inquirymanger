@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { getClientSession, jsonError, jsonOk } from "@/lib/client-auth";
 import { rows } from "@/lib/db";
 import { isWhatsAppOnly } from "@/lib/contact";
-import { statuses } from "@/lib/labels";
+import { productLabel, statuses } from "@/lib/labels";
 
 type RawRow = {
   id: number;
@@ -75,7 +75,8 @@ export async function GET(req: NextRequest) {
       ownerId: item.owner_id,
       ownerName: item.status === "NO_REPLY" || item.status === "PUBLIC_POOL" ? "公海" : item.owner_name || "待分配",
       isMine: item.owner_id === session.id,
-      productCategory: item.product_category,
+      productCategory: productLabel(item.product_category),
+      productCategoryCode: item.product_category,
       customerName: item.customer_name || "",
       company: item.company || "",
       country: item.country || "",

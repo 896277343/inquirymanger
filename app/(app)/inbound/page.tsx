@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireIntake } from "@/lib/auth";
 import { row, rows } from "@/lib/db";
-import { products, sources } from "@/lib/labels";
+import { productLabel, products, sources } from "@/lib/labels";
 import { ignoreSubmission, importSubmission } from "./actions";
 
 type Submission = { id:number; external_id:string; site:string; page_url:string; name:string; email:string; company:string; country:string; phone:string; product:string; message:string; submitted_at:string; created_at:string; status:string; inquiry_id:number|null };
@@ -22,9 +22,9 @@ export default async function InboundPage({searchParams}:{searchParams:Promise<{
         <div className="toolbar"><strong>{item.name || "未填姓名"} · {item.email || "未填邮箱"}</strong><span className="subtle">旧系统 #{item.external_id} · {item.submitted_at || item.created_at}</span></div>
         <p className="subtle">来源：{item.site || "未标记"}{/^https?:\/\//i.test(item.page_url || "") && <> · <a href={item.page_url} target="_blank" rel="noreferrer">提交页面</a></>}</p>
         <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
-        <p className="subtle">公司：{item.company || "—"} · 国家：{item.country || "—"} · 电话：{item.phone || "—"} · 原产品：{item.product || "—"}</p>
+        <p className="subtle">公司：{item.company || "—"} · 国家：{item.country || "—"} · 电话：{item.phone || "—"} · 原产品：{item.product?productLabel(item.product):"—"}</p>
         {status === "PENDING" ? <div className="actions" style={{alignItems:"end",flexWrap:"wrap"}}>
-          <form action={importSubmission} className="actions" style={{alignItems:"end",flexWrap:"wrap"}}><input type="hidden" name="id" value={item.id}/><label className="field">客户邮箱<input type="email" name="email" defaultValue={item.email} required/></label><label className="field">产品分类<select name="product" defaultValue={products.includes(item.product)?item.product:"其他"}>{products.map(p=><option key={p}>{p}</option>)}</select></label><label className="field">营销来源<select name="source" defaultValue="" required><option value="">请选择</option>{Object.entries(sources).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button className="btn btn-primary">确认录入</button></form>
+          <form action={importSubmission} className="actions" style={{alignItems:"end",flexWrap:"wrap"}}><input type="hidden" name="id" value={item.id}/><label className="field">客户邮箱<input type="email" name="email" defaultValue={item.email} required/></label><label className="field">产品分类<select name="product" defaultValue={products.includes(item.product)?item.product:"其他"}>{products.map(p=><option key={p} value={p}>{productLabel(p)}</option>)}</select></label><label className="field">营销来源<select name="source" defaultValue="" required><option value="">请选择</option>{Object.entries(sources).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><button className="btn btn-primary">确认录入</button></form>
           <form action={ignoreSubmission}><input type="hidden" name="id" value={item.id}/><button className="btn">忽略</button></form>
         </div> : item.inquiry_id ? <Link href={`/inquiries/${item.inquiry_id}`}>查看正式询盘</Link> : null}
       </div>)}

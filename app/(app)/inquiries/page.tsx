@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InquiryTableRow } from "@/components/inquiry-table-row";
 import { requireSession } from "@/lib/auth";
 import { row, rows } from "@/lib/db";
-import { sources, statuses } from "@/lib/labels";
+import { productLabel, sources, statuses } from "@/lib/labels";
 import { contactLabel } from "@/lib/contact";
 import { toggleInquiryFlag } from "./flag-actions";
 
@@ -149,7 +149,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         </div></td>}
         <td><strong>{item.inquiry_no}</strong>{!isSales&&Boolean(item.intake_priority)&&<><br/><small className="badge">内部重点</small></>}</td>
         <td>{item.company||item.name||contactLabel(item.primary_email,item.phone)}<br/><small className="subtle">{contactLabel(item.primary_email,item.phone)}</small></td>
-        <td>{item.country||"—"}</td><td>{item.product_category}</td><td>{sources[item.source]}</td><td>{item.creator_name||"—"}</td>
+        <td>{item.country||"—"}</td><td>{productLabel(item.product_category)}</td><td>{sources[item.source]}</td><td>{item.creator_name||"—"}</td>
         <td>{item.status==="NO_REPLY"||item.status==="PUBLIC_POOL"?"公海":item.owner_name||"待分配"}</td>
         <td><span className="badge">{statuses[item.status]}</span></td>
         <td>{item.next_follow_up_at?.slice(0,16)||"—"} {Boolean(item.is_overdue)&&<span className="badge">已逾期</span>}</td><td>{item.created_at.slice(0,16)}</td>
