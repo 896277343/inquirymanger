@@ -212,6 +212,21 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_inquiry_customer ON inquiries(customer_id);
   CREATE INDEX IF NOT EXISTS idx_follow_inquiry ON follow_ups(inquiry_id);
   CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs(entity_type,entity_id,id);
+  CREATE TABLE IF NOT EXISTS client_mail_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inquiry_id INTEGER NOT NULL REFERENCES inquiries(id),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    direction TEXT NOT NULL CHECK(direction IN ('OUTBOUND','INBOUND')),
+    message_id TEXT NOT NULL,
+    from_email TEXT NOT NULL DEFAULT '',
+    to_email TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    snippet TEXT NOT NULL DEFAULT '',
+    follow_up_id INTEGER REFERENCES follow_ups(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE(inquiry_id, direction, message_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_client_mail_inquiry ON client_mail_events(inquiry_id, created_at);
 `);
 db.exec("DROP TRIGGER IF EXISTS lock_inquiry_during_email_send");
 db.exec("DROP TRIGGER IF EXISTS lock_inquiry_during_email_send_v2");
