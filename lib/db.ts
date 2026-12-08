@@ -268,7 +268,8 @@ ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN mailbox_email TEX
 ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN occurred_at TEXT");
 ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN classification TEXT NOT NULL DEFAULT 'LEGACY'");
 ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN stage_intent TEXT NOT NULL DEFAULT 'NONE'");
-db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_client_mail_message ON client_mail_events(user_id,mailbox_email,direction,message_id) WHERE mailbox_email<>''");
+ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN body_text TEXT");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_client_mail_user_msg ON client_mail_events(user_id,direction,message_id)");
 
 db.exec("BEGIN IMMEDIATE");
 try {

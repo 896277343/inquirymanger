@@ -38,7 +38,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   }
 
   const isMine = q.owner_id === session.id;
-  const canOperate = isMine || session.role === "LEADER";
+  const canOperate = isMine && session.role === "SALES";
 
   const follows = rows<{
     id: number; user_id: number; user_name: string; method: string; content: string;
@@ -55,16 +55,16 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
 
   const mailEvents = rows<{
     id: number; direction: string; message_id: string; from_email: string; to_email: string;
-    subject: string; snippet: string; created_at: string; occurred_at: string | null;
+    subject: string; snippet: string; body_text: string | null; created_at: string; occurred_at: string | null;
     classification: string; stage_intent: string; user_name: string | null;
   }>(`
-    SELECT e.id, e.direction, e.message_id, e.from_email, e.to_email, e.subject, e.snippet, e.created_at,
+    SELECT e.id, e.direction, e.message_id, e.from_email, e.to_email, e.subject, e.snippet, e.body_text, e.created_at,
       e.occurred_at,e.classification,e.stage_intent,
       u.display_name user_name
     FROM client_mail_events e
     LEFT JOIN users u ON u.id=e.user_id
     WHERE e.inquiry_id=?
-    ORDER BY e.created_at DESC, e.id DESC
+    ORDER BY COALESCE(e.occurred_at, e.created_at) DESC, e.id DESC
     LIMIT 100
   `, id);
 
@@ -156,6 +156,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
       toEmail: e.to_email,
       subject: e.subject,
       snippet: e.snippet,
+      bodyText: e.body_text || "",
       occurredAt: e.occurred_at || "",
       classification: e.classification,
       stageIntent: e.stage_intent,

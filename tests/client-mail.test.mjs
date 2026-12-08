@@ -1,28 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyMailEvent, customerAddresses, mailParticipantsMatch, mailStageTransitions } from "../lib/client-mail.ts";
+import { autoStageTransitions, classifyMailEvent, customerAddresses, mailCustomerMatches } from "../lib/client-mail.ts";
 
 const customers = customerAddresses("Buyer@Example.com", "purchasing@example.net");
 
-test("only the assigned customer's address and salesperson mailbox can be linked", () => {
+test("customer email matching works across any salesperson domain suffix", () => {
   assert.deepEqual(customers, ["buyer@example.com", "purchasing@example.net"]);
-  assert.equal(mailParticipantsMatch({ direction: "INBOUND", mailbox: "jane@company.com", from: "Buyer <buyer@example.com>", to: "Jane <jane@company.com>", customers }), true);
-  assert.equal(mailParticipantsMatch({ direction: "OUTBOUND", mailbox: "jane@company.com", from: "jane@company.com", to: "purchasing@example.net", customers }), true);
-  assert.equal(mailParticipantsMatch({ direction: "INBOUND", mailbox: "jane@company.com", from: "stranger@example.com", to: "jane@company.com", customers }), false);
-  assert.equal(mailParticipantsMatch({ direction: "OUTBOUND", mailbox: "jane@company.com", from: "other@company.com", to: "buyer@example.com", customers }), false);
+  assert.equal(mailCustomerMatches({ direction: "INBOUND", from: "Buyer <buyer@example.com>", to: "Jane <jane@domain-a.com>", customers }), true);
+  assert.equal(mailCustomerMatches({ direction: "INBOUND", from: "Buyer <buyer@example.com>", to: "Jane <jane@domain-b.com>", customers }), true);
+  assert.equal(mailCustomerMatches({ direction: "OUTBOUND", from: "jane@domain-b.com", to: "purchasing@example.net", customers }), true);
+  assert.equal(mailCustomerMatches({ direction: "INBOUND", from: "stranger@example.com", to: "jane@domain-a.com", customers }), false);
+  assert.equal(mailCustomerMatches({ direction: "OUTBOUND", from: "jane@domain-a.com", to: "other@example.com", customers }), false);
 });
 
-test("initial history and mail before the current assignment never advance", () => {
-  const base = { mailboxConnectedAt: "2026-12-08 10:00:00", assignedAt: "2026-12-08 09:00:00", webSent: false };
-  assert.equal(classifyMailEvent({ ...base, occurredAt: "2026-12-08 09:59:59" }), "HISTORICAL");
-  assert.equal(classifyMailEvent({ ...base, occurredAt: "2026-12-08 10:00:01" }), "LIVE");
-  assert.equal(classifyMailEvent({ ...base, assignedAt: "2026-12-08 11:00:00", occurredAt: "2026-12-08 10:30:00" }), "HISTORICAL");
-  assert.equal(classifyMailEvent({ ...base, occurredAt: "2026-12-08 10:30:00", webSent: true }), "WEB_DUPLICATE");
+test("historical and web-duplicate mails never advance stage", () => {
+  assert.equal(classifyMailEvent({ occurredAt: "2026-12-08 08:50:00", assignedAtGrace: "2026-12-08 08:58:00", webSent: false }), "HISTORICAL");
+  assert.equal(classifyMailEvent({ occurredAt: "2026-12-08 09:05:00", assignedAtGrace: "2026-12-08 08:58:00", isHistorical: true, webSent: false }), "HISTORICAL");
+  assert.equal(classifyMailEvent({ occurredAt: "2026-12-08 09:05:00", assignedAtGrace: "2026-12-08 08:58:00", webSent: true }), "WEB_DUPLICATE");
+  assert.equal(classifyMailEvent({ occurredAt: "2026-12-08 09:05:00", assignedAtGrace: "2026-12-08 08:58:00", webSent: false }), "LIVE");
 });
 
-test("a selected communication stage must match the current stage", () => {
-  assert.deepEqual(mailStageTransitions.FIRST.from, ["ACCEPTED"]);
-  assert.deepEqual(mailStageTransitions.SECOND.from, ["CONTACTING"]);
-  assert.deepEqual(mailStageTransitions.THIRD.from, ["SECOND_CONTACT"]);
-  assert.deepEqual(mailStageTransitions.CONTINUED.from, ["THIRD_CONTACT", "ONGOING"]);
+test("auto stage transitions follow inquiry progression", () => {
+  assert.equal(autoStageTransitions.ACCEPTED.to, "CONTACTING");
+  assert.equal(autoStageTransitions.CONTACTING.to, "SECOND_CONTACT");
+  assert.equal(autoStageTransitions.SECOND_CONTACT.to, "THIRD_CONTACT");
+  assert.equal(autoStageTransitions.THIRD_CONTACT.to, "ONGOING");
+  assert.equal(autoStageTransitions.ONGOING.to, "ONGOING");
 });
