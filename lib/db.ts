@@ -227,6 +227,24 @@ db.exec(`
     UNIQUE(inquiry_id, direction, message_id)
   );
   CREATE INDEX IF NOT EXISTS idx_client_mail_inquiry ON client_mail_events(inquiry_id, created_at);
+  CREATE TABLE IF NOT EXISTS client_mailboxes (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    email TEXT NOT NULL,
+    connected_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now','localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS client_mail_stage_intents (
+    id TEXT PRIMARY KEY,
+    inquiry_id INTEGER NOT NULL REFERENCES inquiries(id),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    mailbox_email TEXT NOT NULL,
+    to_email TEXT NOT NULL,
+    stage_intent TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    expires_at TEXT NOT NULL,
+    consumed_at TEXT,
+    message_id TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_client_mail_intent_inquiry ON client_mail_stage_intents(inquiry_id,created_at);
 `);
 db.exec("DROP TRIGGER IF EXISTS lock_inquiry_during_email_send");
 db.exec("DROP TRIGGER IF EXISTS lock_inquiry_during_email_send_v2");
@@ -246,6 +264,11 @@ ensureInquiryColumn("ALTER TABLE email_templates ADD COLUMN stage INTEGER NOT NU
 ensureInquiryColumn("ALTER TABLE email_templates ADD COLUMN body_html TEXT");
 ensureInquiryColumn("ALTER TABLE email_send_events ADD COLUMN body_html TEXT");
 ensureInquiryColumn("ALTER TABLE inquiries ADD COLUMN intake_priority INTEGER NOT NULL DEFAULT 0");
+ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN mailbox_email TEXT NOT NULL DEFAULT ''");
+ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN occurred_at TEXT");
+ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN classification TEXT NOT NULL DEFAULT 'LEGACY'");
+ensureInquiryColumn("ALTER TABLE client_mail_events ADD COLUMN stage_intent TEXT NOT NULL DEFAULT 'NONE'");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_client_mail_message ON client_mail_events(user_id,mailbox_email,direction,message_id) WHERE mailbox_email<>''");
 
 db.exec("BEGIN IMMEDIATE");
 try {

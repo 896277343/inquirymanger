@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
       (SELECT f.content FROM follow_ups f WHERE f.inquiry_id=i.id ORDER BY f.created_at DESC, f.id DESC LIMIT 1) latest_follow_up,
       (SELECT f.created_at FROM follow_ups f WHERE f.inquiry_id=i.id ORDER BY f.created_at DESC, f.id DESC LIMIT 1) latest_follow_up_at,
       (SELECT fu.display_name FROM follow_ups f JOIN users fu ON fu.id=f.user_id WHERE f.inquiry_id=i.id ORDER BY f.created_at DESC, f.id DESC LIMIT 1) latest_follow_up_user,
-      (SELECT COUNT(*) FROM client_mail_events e WHERE e.inquiry_id=i.id AND e.direction='INBOUND') inbound_reply_count
+      (SELECT COUNT(*) FROM client_mail_events e WHERE e.inquiry_id=i.id AND e.direction='INBOUND' AND e.classification='LIVE') inbound_reply_count
     FROM inquiries i
     JOIN customers c ON c.id=i.customer_id
     LEFT JOIN users u ON u.id=i.owner_id

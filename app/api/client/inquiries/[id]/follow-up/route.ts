@@ -7,6 +7,7 @@ const allowedMethods = new Set(["邮件", "WhatsApp", "邮件 + WhatsApp", "电�
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const session = await getClientSession(req);
   if (!session) return jsonError("未登录或登录已过期", 401);
+  if (session.role !== "SALES") return jsonError("仅负责业务员可记录沟通", 403);
 
   const id = Number((await context.params).id);
   if (!Number.isSafeInteger(id) || id <= 0) return jsonError("询盘编号不正确", 400);
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const method = allowedMethods.has(String(body.method || "")) ? String(body.method) : "邮件";
   const note = String(body.note || "").trim().slice(0, 2000);
   const customerReply = String(body.customerReply || "").trim().slice(0, 2000);
-  const advanceStage = body.advanceStage !== false;
+  const advanceStage = body.advanceStage === true;
 
   if (!note && !customerReply) {
     return jsonError("请填写跟进内容或客户回复摘要", 400);
@@ -34,8 +35,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       id
     );
     if (!inquiry) throw new Error("未找到该询盘");
-    if (session.role === "SALES" && inquiry.owner_id !== session.id) {
-      throw new Error("只能给本人负责的询盘记录跟进");
+    if (inquiry.owner_id !== session.id || !inquiry.accepted_at) throw new Error("请先接受自己负责的询盘");
+    if (!["ACCEPTED", "CONTACTING", "SECOND_CONTACT", "THIRD_CONTACT", "ONGOING"].includes(inquiry.status)) {
+      throw new Error("当前阶段不能记录沟通");
+    }
+    if (row("SELECT 1 FROM email_send_events WHERE inquiry_id=? AND status IN ('SENDING','UNKNOWN','PARTIAL') LIMIT 1", id) ||
+        row("SELECT 1 FROM email_repeat_events WHERE inquiry_id=? AND status IN ('SENDING','UNKNOWN','PARTIAL') LIMIT 1", id)) {
+      throw new Error("有待核查的发信记录，请先确认发信结果");
     }
 
     const transition: Record<string, { status: string; label: string; days: number }> = {
@@ -46,9 +52,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       ONGOING: { status: "ONGOING", label: "持续沟通", days: 5 }
     };
 
-    const next = advanceStage && inquiry.accepted_at ? transition[inquiry.status] : undefined;
+    const next = advanceStage ? transition[inquiry.status] : undefined;
     const afterStatus = next ? next.status : inquiry.status;
-    const days = next ? next.days : 5;
+    const days = next?.days;
 
     if (next) {
       db.prepare(`
@@ -66,8 +72,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const content = next ? `${next.label}：${note || `已通过${method}跟进`}` : (note || `客户回复记录（${method}）`);
     const follow = db.prepare(`
       INSERT INTO follow_ups(inquiry_id,user_id,method,content,customer_reply,next_follow_up_at,created_at)
-      VALUES(?,?,?,?,?,datetime('now','localtime',?),datetime('now','localtime'))
-    `).run(id, session.id, method, content, customerReply || null, `+${days} days`);
+      VALUES(?,?,?,?,?,?,datetime('now','localtime'))
+    `).run(id, session.id, method, content, customerReply || null,
+      days ? row<{ value: string }>("SELECT datetime('now','localtime',?) value", `+${days} days`)!.value : null);
 
     audit(session.id, "FOLLOW_UP", "INQUIRY", id, `${next ? next.label : "跟进记录"}：${method}（桌面端）`, {
       followUpId: Number(follow.lastInsertRowid),

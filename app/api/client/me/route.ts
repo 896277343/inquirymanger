@@ -16,6 +16,18 @@ export async function GET(req: NextRequest) {
      FROM inquiries`,
     session.id, session.id, session.id, session.id
   );
+  const unanswered = row<{ count: number }>(`SELECT COUNT(DISTINCT e.inquiry_id) count
+    FROM client_mail_events e JOIN inquiries i ON i.id=e.inquiry_id
+    WHERE i.owner_id=? AND e.direction='INBOUND' AND e.classification='LIVE'
+      AND NOT EXISTS (SELECT 1 FROM client_mail_events reply
+        WHERE reply.inquiry_id=e.inquiry_id AND reply.direction='OUTBOUND'
+          AND reply.occurred_at>e.occurred_at)
+      AND NOT EXISTS (SELECT 1 FROM email_send_events sent
+        WHERE sent.inquiry_id=e.inquiry_id AND sent.status='ACCEPTED'
+          AND sent.completed_at>e.occurred_at)
+      AND NOT EXISTS (SELECT 1 FROM email_repeat_events sent
+        WHERE sent.inquiry_id=e.inquiry_id AND sent.status='ACCEPTED'
+          AND sent.completed_at>e.occurred_at)`, session.id);
 
   return jsonOk({
     user: session,
@@ -24,7 +36,8 @@ export async function GET(req: NextRequest) {
       pendingCount: Number(stats?.pending_count || 0),
       dueCount: Number(stats?.due_count || 0),
       overdueCount: Number(stats?.overdue_count || 0),
-      myTotal: Number(stats?.my_total || 0)
+      myTotal: Number(stats?.my_total || 0),
+      unansweredCustomerMailCount: Number(unanswered?.count || 0)
     }
   });
 }

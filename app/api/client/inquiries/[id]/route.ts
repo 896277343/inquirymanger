@@ -55,9 +55,11 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
 
   const mailEvents = rows<{
     id: number; direction: string; message_id: string; from_email: string; to_email: string;
-    subject: string; snippet: string; created_at: string; user_name: string | null;
+    subject: string; snippet: string; created_at: string; occurred_at: string | null;
+    classification: string; stage_intent: string; user_name: string | null;
   }>(`
     SELECT e.id, e.direction, e.message_id, e.from_email, e.to_email, e.subject, e.snippet, e.created_at,
+      e.occurred_at,e.classification,e.stage_intent,
       u.display_name user_name
     FROM client_mail_events e
     LEFT JOIN users u ON u.id=e.user_id
@@ -153,6 +155,9 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
       toEmail: e.to_email,
       subject: e.subject,
       snippet: e.snippet,
+      occurredAt: e.occurred_at || "",
+      classification: e.classification,
+      stageIntent: e.stage_intent,
       userName: e.user_name || "",
       createdAt: e.created_at
     })),

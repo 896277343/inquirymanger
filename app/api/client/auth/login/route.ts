@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
     name: user.display_name,
     role: user.role === "LEADER" && user.level === "INTAKE" ? "INTAKE" : (user.role as Session["role"])
   };
-  const token = await signClientToken(session);
+  const token = await signClientToken(session, user.password_hash);
   return jsonOk({ token, user: session, developmentCc: DEVELOPMENT_CC });
 }
