@@ -51,6 +51,8 @@ fi
 
 sleep 3
 curl -fsS -o /dev/null http://127.0.0.1:4001/login
+curl -fsS -o /dev/null http://127.0.0.1:4001/update/latest.json
+curl -fsSI -o /dev/null 'http://127.0.0.1:4001/update/%E8%AF%A2%E7%9B%98%E9%82%AE%E4%BB%B6%E8%BD%AF%E4%BB%B6.exe'
 pm2 save
 echo "发布完成：智仪询盘管理系统已在 4001 端口运行"
 

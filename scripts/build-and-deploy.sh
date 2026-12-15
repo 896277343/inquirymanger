@@ -20,6 +20,7 @@ fi
 cd "$APP_DIR"
 echo "1/6 拉取最新代码"
 git pull --ff-only origin main
+node scripts/verify-mail-update.mjs
 
 echo "2/6 安装锁定版本依赖"
 npm ci
@@ -32,6 +33,9 @@ rm -rf "$APP_DIR/release"
 mkdir -p "$APP_DIR/release/.next"
 cp -a "$APP_DIR/.next/standalone/." "$APP_DIR/release/"
 cp -a "$APP_DIR/.next/static" "$APP_DIR/release/.next/static"
+if [[ -d "$APP_DIR/public" ]]; then
+  cp -a "$APP_DIR/public" "$APP_DIR/release/public"
+fi
 tar -czf "$ARCHIVE" -C "$APP_DIR/release" .
 ls -lh "$ARCHIVE"
 sha256sum "$ARCHIVE"
