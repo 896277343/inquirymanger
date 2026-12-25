@@ -48,11 +48,12 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   } else if (search.owner === "public_pool") {
     conditions.push("i.owner_id IS NULL AND i.status IN ('NO_REPLY','PUBLIC_POOL')");
   } else if (search.owner === "unassigned") {
-    conditions.push("i.owner_id IS NULL AND i.status NOT IN ('NO_REPLY','PUBLIC_POOL')");
+    conditions.push("i.owner_id IS NULL AND i.status='UNASSIGNED'");
   } else if (search.owner && /^\d+$/.test(search.owner)) {
     conditions.push("i.owner_id=?");
     values.push(Number(search.owner));
   }
+  if (session.role === "INTAKE") conditions.push("i.status<>'REPORTED'");
   if (search.createdBy === "me") {
     conditions.push("i.created_by=?");
     values.push(session.id);

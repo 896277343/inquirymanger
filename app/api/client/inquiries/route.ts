@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
     conditions.push("i.owner_id=?");
     values.push(session.id);
   }
+  if (session.role === "INTAKE") conditions.push("i.status<>'REPORTED'");
   if (status && status in statuses) {
     conditions.push("i.status=?");
     values.push(status);

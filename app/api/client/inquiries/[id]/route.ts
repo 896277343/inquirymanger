@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   `, id);
 
   if (!q) return jsonError("未找到该询盘", 404);
-  if (session.role === "SALES" && q.owner_id !== session.id) {
+  if ((session.role === "SALES" && q.owner_id !== session.id) || (session.role === "INTAKE" && q.status === "REPORTED")) {
     return jsonError("无权查看他人负责的询盘", 403);
   }
 
@@ -72,6 +72,43 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     "SELECT crm_customer_id, crm_contact_created, synced_at, last_error FROM crm_syncs WHERE inquiry_id=?",
     id
   );
+
+  const auditLogs = rows<{
+    id: number; user_name: string | null; action: string; entity_type: string;
+    summary: string; details: string | null; created_at: string;
+  }>(`
+    SELECT a.id, u.display_name user_name, a.action, a.entity_type, a.summary, a.details, a.created_at
+    FROM audit_logs a LEFT JOIN users u ON u.id=a.user_id
+    WHERE ((a.entity_type='INQUIRY' AND a.entity_id=?)
+      OR (a.entity_type='CUSTOMER' AND a.entity_id=? AND a.action='UPDATE'))
+      AND (? <> 'SALES' OR a.summary NOT IN ('标记内部重点跟进','取消内部重点跟进'))
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT 100
+  `, id, q.customer_id, session.role);
+
+  const freeDomains = new Set([
+    "gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com",
+    "icloud.com", "qq.com", "foxmail.com", "163.com", "126.com", "sina.com", "aliyun.com",
+    "protonmail.com", "yandex.ru", "mail.ru", "naver.com", "aol.com", "zoho.com"
+  ]);
+  const cleanEmail = isWhatsAppOnly(q.primary_email) ? "" : q.primary_email.trim().toLowerCase();
+  const domain = cleanEmail.split("@")[1] || "";
+  const corpDomain = domain && !freeDomains.has(domain) ? domain : "";
+  const relatedInquiries = cleanEmail ? rows<{
+    id: number; inquiry_no: string | null; primary_email: string; company: string | null;
+    owner_id: number | null; owner_name: string | null; status: string; created_at: string;
+  }>(`
+    SELECT i.id, i.inquiry_no, c.primary_email, c.company, u.display_name owner_name,
+      i.owner_id, i.status, i.created_at
+    FROM inquiries i
+    JOIN customers c ON c.id=i.customer_id
+    LEFT JOIN users u ON u.id=i.owner_id
+    WHERE i.id<>?
+      AND (lower(c.primary_email)=? ${corpDomain ? "OR lower(substr(c.primary_email,instr(c.primary_email,'@')+1))=?" : ""})
+      AND (? <> 'SALES' OR i.status NOT IN ('NO_REPLY','PUBLIC_POOL','REPORTED'))
+    ORDER BY i.created_at DESC, i.id DESC
+    LIMIT 20
+  `, ...(corpDomain ? [id, cleanEmail, corpDomain, session.role] : [id, cleanEmail, session.role])) : [];
 
   const stage = isMine ? nextEmailStage(id, q.status, q.accepted_at) : null;
   const tplRows = isMine
@@ -163,6 +200,25 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
       userName: e.user_name || "",
       createdAt: e.created_at
     })),
-    templates
+    templates,
+    auditLogs: auditLogs.map(a => ({
+      id: a.id,
+      userName: a.user_name || "系统",
+      action: a.action,
+      summary: a.entity_type === "CUSTOMER" ? `客户资料：${a.summary}` : a.summary,
+      details: a.details || "",
+      createdAt: a.created_at
+    })),
+    relatedInquiries: relatedInquiries.map(r => ({
+      id: r.id,
+      inquiryNo: r.inquiry_no || `#${r.id}`,
+      primaryEmail: r.primary_email,
+      company: r.company || "",
+      ownerName: r.owner_name || "待分配",
+      status: r.status,
+      statusLabel: statuses[r.status] || r.status,
+      matchType: r.primary_email.trim().toLowerCase() === cleanEmail ? "email" : "domain",
+      createdAt: r.created_at
+    }))
   });
 }

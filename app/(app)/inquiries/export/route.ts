@@ -21,7 +21,7 @@ export async function POST(request:Request){
   const owner=String(form.get("owner")||""),status=String(form.get("status")||""),keyword=String(form.get("q")||"").trim().slice(0,100),createdBy=String(form.get("createdBy")||"");
   const conditions:string[]=[],values:Array<string|number>=[];
   if(owner==="public_pool")conditions.push("i.owner_id IS NULL AND i.status IN ('NO_REPLY','PUBLIC_POOL')");
-  else if(owner==="unassigned")conditions.push("i.owner_id IS NULL AND i.status NOT IN ('NO_REPLY','PUBLIC_POOL')");
+  else if(owner==="unassigned")conditions.push("i.owner_id IS NULL AND i.status='UNASSIGNED'");
   else if(/^\d+$/.test(owner)){conditions.push("i.owner_id=?");values.push(Number(owner))}
   if(createdBy==="me"){conditions.push("i.created_by=?");values.push(leader.id)}
   else if(/^\d+$/.test(createdBy)){conditions.push("i.created_by=?");values.push(Number(createdBy))}
