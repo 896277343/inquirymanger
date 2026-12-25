@@ -7,7 +7,7 @@
 - **解耦轻量**：询盘系统只提供询盘数据、客户邮箱映射与模板给邮件客户端做本地检索、打标签与提醒；邮件客户端在发信/收信时自动向询盘系统发送轻量回执。
 - **不锁业务员邮箱后缀**：业务员可使用任意公司域名后缀或别名发信/收信，无需提前绑定邮箱，也无需领导后台解绑。
 
-## 接口清单（共 8 个）
+## 接口清单（共 9 个）
 
 1. `POST /api/client/auth/login` — 登录获取 30 天 Bearer token（改密立即失效，含失败次数限流）
 2. `GET /api/client/me` — 当前账号信息与统计（待接受 `pendingCount`、到期 `dueCount`、逾期 `overdueCount`、未回复客户数 `unansweredCustomerMailCount`）
@@ -17,6 +17,21 @@
 6. `POST /api/client/inquiries/[id]/accept` — 业务员接受新询盘
 7. `POST /api/client/inquiries/[id]/follow-up` — 手动录入跟进记录（仅负责业务员，遵循网页端待核查发信锁）
 8. `POST /api/client/inquiries/[id]/mail-event` — 自动发信/收信回执
+9. `POST /api/client/inquiries/[id]/report` — 业务员上报领导处理
+
+## 上报领导处理
+
+业务员在邮件客户端对自己当前负责且未结束的询盘发起上报：
+
+```http
+POST /api/client/inquiries/245/report
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"reason":"客户资料有误，需要领导核对并重新分配"}
+```
+
+`reason` 为必填的 5–1000 字说明。成功返回 `{"ok":true,"data":{"id":245,"status":"REPORTED"}}`。上报后询盘从业务员当前负责列表中移出，进入领导后台“业务上报询盘”队列；原跟进和邮件记录保留，操作写入处理日志。该询盘若有待核查的网页发信记录，接口会拒绝上报。
 
 ## 邮件回执 (`POST /api/client/inquiries/[id]/mail-event`)
 

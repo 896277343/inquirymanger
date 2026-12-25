@@ -1,4 +1,4 @@
-"use server";import { revalidatePath } from "next/cache";import { redirect } from "next/navigation";import { requireSession,requireLeader,requireIntake } from "@/lib/auth";import { audit,db,row } from "@/lib/db";import { decryptSecret } from "@/lib/secrets";import { isWhatsAppOnly } from "@/lib/contact";import { syncToWukong } from "@/lib/wukong";
+"use server";import { revalidatePath } from "next/cache";import { redirect } from "next/navigation";import { requireSession,requireLeader,requireIntake } from "@/lib/auth";import { audit,db,row } from "@/lib/db";import { decryptSecret } from "@/lib/secrets";import { isWhatsAppOnly } from "@/lib/contact";import { syncToWukong } from "@/lib/wukong";import { reportInquiryToLeader } from "@/lib/report-inquiry";
 async function canAccess(id:number){const s=await requireSession();const q=row<any>("SELECT owner_id FROM inquiries WHERE id=?",id);if(!q||s.role==="INTAKE"||(s.role==="SALES"&&q.owner_id!==s.id))throw new Error("无权访问");return s}
 export async function setIntakePriority(formData:FormData){
   const s=await requireIntake(),id=Number(formData.get("id"));
@@ -17,18 +17,7 @@ export async function reportInquiry(formData:FormData){
   const s=await requireSession();
   if(s.role!=="SALES")throw new Error("仅业务员可以上报询盘");
   const id=Number(formData.get("id")),reason=String(formData.get("reason")||"").trim();
-  if(!Number.isSafeInteger(id)||id<=0||reason.length<5||reason.length>1000)throw new Error("请填写5至1000字的上报原因");
-  db.exec("BEGIN IMMEDIATE");
-  try{
-    const inquiry=row<{owner_id:number|null;status:string;accepted_at:string|null}>("SELECT owner_id,status,accepted_at FROM inquiries WHERE id=?",id);
-    if(!inquiry||inquiry.owner_id!==s.id||["REPORTED","PUBLIC_POOL","NO_REPLY","WON","LOST"].includes(inquiry.status))throw new Error("只能上报自己当前负责且未结束的询盘");
-    const pending=row("SELECT 1 FROM email_send_events WHERE inquiry_id=? AND status IN ('SENDING','UNKNOWN','PARTIAL') UNION ALL SELECT 1 FROM email_repeat_events WHERE inquiry_id=? AND status IN ('SENDING','UNKNOWN','PARTIAL') LIMIT 1",id,id);
-    if(pending)throw new Error("该询盘有待核查的发信记录，请先联系领导核查");
-    const result=db.prepare("UPDATE inquiries SET owner_id=NULL,status='REPORTED',assigned_at=NULL,accepted_at=NULL,accept_method=NULL,next_follow_up_at=NULL,reminder_overdue_at=NULL,updated_at=datetime('now','localtime') WHERE id=? AND owner_id=?").run(id,s.id);
-    if(result.changes!==1)throw new Error("询盘负责人已变化，请刷新后重试");
-    audit(s.id,"REPORT","INQUIRY",id,`业务员上报领导：${reason}`,{reason,fromOwnerId:s.id,before:{status:inquiry.status,accepted_at:inquiry.accepted_at},after:{status:"REPORTED",owner_id:null}});
-    db.exec("COMMIT");
-  }catch(error){db.exec("ROLLBACK");throw error}
+  reportInquiryToLeader(id,s.id,reason);
   revalidatePath("/inquiries");revalidatePath("/dashboard");revalidatePath("/reports");revalidatePath(`/inquiries/${id}`);
   redirect("/inquiries");
 }
