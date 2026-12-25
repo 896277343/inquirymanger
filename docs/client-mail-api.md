@@ -12,7 +12,7 @@
 1. `POST /api/client/auth/login` — 登录获取 30 天 Bearer token（改密立即失效，含失败次数限流）
 2. `GET /api/client/me` — 当前账号信息与统计（待接受 `pendingCount`、到期 `dueCount`、逾期 `overdueCount`、未回复客户数 `unansweredCustomerMailCount`）
 3. `GET /api/client/email-map` — 返回当前业务员负责询盘的主邮箱与关联邮箱（供客户端本地秒级匹配与检索）
-4. `GET /api/client/inquiries` — 询盘列表与搜索（支持询盘号/邮箱/电话/公司/需求搜索；`SALES` 仅可见本人）
+4. `GET /api/client/inquiries` — 询盘列表与搜索（支持询盘号/邮箱/电话/公司/需求搜索；`SALES` 仅可见本人）。支持 `page=1&limit=100` 分页，单页最多 200 条；响应 `data` 中包含 `total`、`page`、`pageSize`、`hasMore` 和 `items`。旧客户端不传分页参数时仍默认返回前 100 条；要获取全部询盘，客户端应在 `hasMore=true` 时继续请求下一页。
 5. `GET /api/client/inquiries/[id]` — 询盘详情、跟进时间线、邮件回执列表（含 `bodyText`）及已渲染模板
 6. `POST /api/client/inquiries/[id]/accept` — 业务员接受新询盘
 7. `POST /api/client/inquiries/[id]/follow-up` — 手动录入跟进记录（仅负责业务员，遵循网页端待核查发信锁）

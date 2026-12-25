@@ -44,7 +44,12 @@ export async function GET(req: NextRequest) {
   const view = sp.get("view") || "all";
   const status = (sp.get("status") || "").trim();
   const keyword = (sp.get("q") || "").trim().slice(0, 100);
-  const limit = Math.min(200, Math.max(10, Number(sp.get("limit") || 100) || 100));
+  const requestedPage = Number(sp.get("page") || 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const requestedLimit = Number(sp.get("limit") || 100);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(200, Math.max(10, requestedLimit)) : 100;
+  const offset = (page - 1) * limit;
+  if (!Number.isSafeInteger(offset)) return jsonError("分页范围不正确", 400);
 
   const conditions: string[] = [];
   const values: Array<string | number> = [];
@@ -91,6 +96,14 @@ export async function GET(req: NextRequest) {
 
   const orderParams = (view === "pending" || view === "due" || view === "overdue") ? [] : [session.id];
 
+  const total = Number(rows<{ total: number }>(`
+    SELECT COUNT(*) AS total
+    FROM inquiries i
+    JOIN customers c ON c.id=i.customer_id
+    LEFT JOIN users u ON u.id=i.owner_id
+    ${where}
+  `, ...values)[0]?.total || 0);
+
   const list = rows<InquiryRow>(`
     SELECT
       i.id, i.inquiry_no, i.product_category, i.requirement, i.source, i.status,
@@ -112,11 +125,15 @@ export async function GET(req: NextRequest) {
     LEFT JOIN crm_syncs cs ON cs.inquiry_id=i.id
     ${where}
     ORDER BY ${order}
-    LIMIT ?
-  `, ...values, ...orderParams, limit);
+    LIMIT ? OFFSET ?
+  `, ...values, ...orderParams, limit, offset);
 
   return jsonOk({
     scope,
+    total,
+    page,
+    pageSize: limit,
+    hasMore: offset + list.length < total,
     items: list.map(item => ({
       id: item.id,
       inquiryNo: item.inquiry_no || `#${item.id}`,
