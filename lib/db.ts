@@ -257,6 +257,7 @@ ensureInquiryColumn("ALTER TABLE inquiries ADD COLUMN accepted_at TEXT");
 ensureInquiryColumn("ALTER TABLE inquiries ADD COLUMN reminder_overdue_at TEXT");
 ensureInquiryColumn("ALTER TABLE inquiries ADD COLUMN accept_method TEXT");
 ensureInquiryColumn("ALTER TABLE users ADD COLUMN last_login_at TEXT");
+ensureInquiryColumn("ALTER TABLE users ADD COLUMN last_client_seen_at TEXT");
 ensureInquiryColumn("ALTER TABLE users ADD COLUMN assignable INTEGER NOT NULL DEFAULT 1");
 ensureInquiryColumn("ALTER TABLE crm_syncs ADD COLUMN crm_pool_synced_at TEXT");
 ensureInquiryColumn("ALTER TABLE crm_syncs ADD COLUMN crm_pool_last_error TEXT");

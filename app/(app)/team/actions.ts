@@ -97,3 +97,20 @@ export async function setSalesAssignable(formData: FormData) {
   revalidatePath("/inquiries");
   revalidatePath("/dashboard");
 }
+
+export async function setSalesLevel(formData: FormData) {
+  const leader=await requireLeader();
+  const id=Number(formData.get("id")),level=String(formData.get("level")||"");
+  if(!Number.isSafeInteger(id)||!["SENIOR","NEW"].includes(level))throw new Error("业务等级不正确");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const user=row<{username:string;level:string}>("SELECT username,level FROM users WHERE id=? AND role='SALES'",id);
+    if(!user)throw new Error("业务员不存在");
+    if(user.level!==level){
+      db.prepare("UPDATE users SET level=? WHERE id=?").run(level,id);
+      audit(leader.id,"UPDATE","USER",id,`修改 ${user.username} 的业务等级`,{before:{level:user.level},after:{level}});
+    }
+    db.exec("COMMIT");
+  }catch(error){db.exec("ROLLBACK");throw error;}
+  revalidatePath("/team");
+}

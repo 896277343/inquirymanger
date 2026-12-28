@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 import { getClientSession, jsonError, jsonOk } from "@/lib/client-auth";
-import { row } from "@/lib/db";
+import { db, row } from "@/lib/db";
 import { DEVELOPMENT_CC } from "@/lib/smtp";
 
 export async function GET(req: NextRequest) {
   const session = await getClientSession(req);
   if (!session) return jsonError("未登录或登录已过期", 401);
+  db.prepare("UPDATE users SET last_client_seen_at=datetime('now','localtime') WHERE id=?").run(session.id);
 
   const stats = row<{ pending_count: number; due_count: number; overdue_count: number; my_total: number }>(
     `SELECT

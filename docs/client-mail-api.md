@@ -25,6 +25,21 @@
 
 ## 客户端录入并分配
 
+### 智能推荐分配
+
+调用 `GET /api/client/me` 时服务器更新 `last_client_seen_at`；客户端建议每 5 分钟调用一次。最近 20 分钟内成功调用即在线，不代表业务员正在电脑前。心跳不写操作日志。
+
+`GET /api/client/sales-users?source=ORGANIC&email=buyer@company.com` 保留原 `items` 字段，并增加以下推荐信息：
+
+- 顶层 `matchedOwnerId,matchedOwnerName,matchedBy,matchedInquiryNo`：优先精确邮箱，其次非免费企业域名；各类匹配取最新创建的历史询盘，只匹配仍在职且可分配的当前负责人。无匹配返回 `0` 和空字符串。
+- 每项新增 `level,levelLabel,online,lastSeenAt,eligible,ineligibleReason,score,avgResponseMinutes,replyRate,avgReplyCycleDays,winRate,wonCount,todayAssigned`。原字段保持不变。自然流量仅将 SENIOR 标记为符合推荐资格；这是推荐提示，不强制阻止领导分配。
+- 排序：老客户负责人最前（仍显示其资格和在线情况），然后符合资格且在线、符合资格离线、不符合资格在线、不符合资格离线；各组按分数降序，同分按账号 ID。
+- 邮件指标取近 30 天实际邮件时间，排除历史邮件；包含客户端记录和网页成功发信。`avgResponseMinutes` 是客户来信到该业务员下一封回信的平均分钟数；`replyRate` 是已发信询盘中出现后续客户回信的比例；`avgReplyCycleDays` 是发信到下一封客户回信的平均天数。只统计窗口内已产生回复的配对，尚未回复通过回复率反映。
+- `todayAssigned` 统计今天分配及内部转入的次数；`wonCount` 统计近 30 天该账号标记成交且目前仍成交的不同询盘数；`winRate` 是近 30 天收到分配或转交的不同询盘中，该账号在窗口内标记成交且目前仍成交的比例。历史缺少结构化日志的记录不计入。
+- 无邮件或分配样本时相应均值/比率为 `null`，表示暂无数据，不代表 0；计数仍为 0。客户端须兼容 null。评分缺失项使用中性 50 分。响应速度 25%、回复率 25%、客户回复周期 15%、成交率 20%、当前负载 15%；速度按 `100/(1+分钟/120)`，周期按 `100/(1+天数/3)`，负载按 `max(0,100-今日分配*5-待接受*8-逾期*12)`，总分四舍五入。
+
+领导可在“业务员管理”修改业务等级。现有账号很多原本即为 SENIOR，请按实际情况配置；不会自动猜测哪两位是主力。
+
 ```json
 {"email":"buyer@company.com","name":"John","company":"ABC Corp","country":"Germany","phone":"+49...","productCategory":"SF6分析仪","source":"ORGANIC","requirement":"主题：产品咨询\n\n正文...","ownerId":5}
 ```

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireLeader } from "@/lib/auth";
 import { rows } from "@/lib/db";
-import { createAdminAccount, createIntakeAccounts, createSalesAccount, setSalesAssignable } from "./actions";
+import { createAdminAccount, createIntakeAccounts, createSalesAccount, setSalesAssignable, setSalesLevel } from "./actions";
 
 type TeamUser = {
   id: number;
@@ -36,7 +36,7 @@ export default async function Team() {
       <table className="table"><thead><tr><th>姓名</th><th>登录账号</th><th>类型</th><th>现负责询盘</th><th>成交数</th><th>成交金额</th><th>状态</th><th>接收询盘</th></tr></thead>
         <tbody>{sales.map((user) => <tr key={user.id}>
           <td><strong>{user.display_name}</strong></td><td>{user.username}</td>
-          <td>{user.assignable ? (user.level === "SENIOR" ? "资深业务员" : "业务员") : "观察账号"}</td>
+          <td>{!user.assignable&&<p>观察账号</p>}<form action={setSalesLevel} className="actions"><input type="hidden" name="id" value={user.id}/><select name="level" defaultValue={user.level==="SENIOR"?"SENIOR":"NEW"}><option value="NEW">业务员</option><option value="SENIOR">资深主力</option></select><button className="btn">保存等级</button></form></td>
           <td><Link href={`/inquiries?owner=${user.id}`}>{user.inquiries} 条</Link></td><td>{user.won || 0}</td><td>USD {user.amount || 0}</td>
           <td>{user.active ? "启用" : "停用"}</td>
           <td>{user.active ? <form action={setSalesAssignable}><input type="hidden" name="id" value={user.id}/><input type="hidden" name="assignable" value={user.assignable ? "0" : "1"}/><button className="btn" type="submit">{user.assignable ? "设为观察账号" : "允许接收"}</button></form> : "—"}</td>
