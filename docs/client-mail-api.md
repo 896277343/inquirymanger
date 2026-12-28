@@ -7,7 +7,7 @@
 - **解耦轻量**：询盘系统只提供询盘数据、客户邮箱映射与模板给邮件客户端做本地检索、打标签与提醒；邮件客户端在发信/收信时自动向询盘系统发送轻量回执。
 - **不锁业务员邮箱后缀**：业务员可使用任意公司域名后缀或别名发信/收信，无需提前绑定邮箱，也无需领导后台解绑。
 
-## 接口清单（共 9 个）
+## 接口清单（共 13 个）
 
 1. `POST /api/client/auth/login` — 登录获取 30 天 Bearer token（改密立即失效，含失败次数限流）
 2. `GET /api/client/me` — 当前账号信息与统计（待接受 `pendingCount`、到期 `dueCount`、逾期 `overdueCount`、未回复客户数 `unansweredCustomerMailCount`）
@@ -18,6 +18,18 @@
 7. `POST /api/client/inquiries/[id]/follow-up` — 手动录入跟进记录（仅负责业务员，遵循网页端待核查发信锁）
 8. `POST /api/client/inquiries/[id]/mail-event` — 自动发信/收信回执
 9. `POST /api/client/inquiries/[id]/report` — 业务员上报领导处理
+10. `POST /api/client/me/mailbox` — 当前登录账号上报联系邮箱，JSON 为 `{"mailboxEmail":"jane@sf6relations.com"}`；返回 `data.mailboxEmail`。只用于联系和分配转发，不限制发件别名。
+11. `GET /api/client/sales-users` — 仅 LEADER / INTAKE 可查看可分配业务员。返回 `data.items`，每项含 `id,username,displayName,email,pendingCount,overdueCount`；尚未上报邮箱时 `email` 为空字符串。
+12. `POST /api/client/inquiries` — 仅 LEADER / INTAKE 可录入并分配，见下方示例。
+13. `POST /api/client/inquiries/[id]/crm-sync` — 领导或当前负责业务员同步悟空 CRM，无需请求体。复用网页字段映射和负责人 CRM 凭据；公海使用领导凭据。INTAKE 无权调用。返回 `data.id,crmCustomerId,alreadySynced`，失败返回 `ok:false,error` 并写同步失败日志。
+
+## 客户端录入并分配
+
+```json
+{"email":"buyer@company.com","name":"John","company":"ABC Corp","country":"Germany","phone":"+49...","productCategory":"SF6分析仪","source":"ORGANIC","requirement":"主题：产品咨询\n\n正文...","ownerId":5}
+```
+
+成功返回 `{"ok":true,"data":{"id":512,"inquiryNo":"INQ-...","ownerId":5,"ownerName":"Jane","ownerEmail":"jane@sf6relations.com","status":"NEW"}}`。`ownerId` 必须来自当前可分配业务员列表；来源使用 `GOOGLE_ADS/ORGANIC/LIVE_CHAT`。产品分类接受系统中文存储值及对应英文显示名。相同邮箱复用客户，不覆盖已有客户资料；每次调用新建一条询盘，客户端提交期间应禁用按钮，超时后先核对结果再重试。接口不处理邮件附件，带编号及原附件的转发窗由客户端创建。
 
 ## 上报领导处理
 

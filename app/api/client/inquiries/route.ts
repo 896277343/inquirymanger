@@ -3,6 +3,18 @@ import { getClientSession, jsonError, jsonOk } from "@/lib/client-auth";
 import { rows } from "@/lib/db";
 import { productLabel, sources, statuses } from "@/lib/labels";
 import { isWhatsAppOnly } from "@/lib/contact";
+import { createClientInquiry } from "@/lib/create-client-inquiry";
+
+export async function POST(req: NextRequest) {
+  const session = await getClientSession(req);
+  if (!session) return jsonError("未登录或登录已过期",401);
+  if (!["LEADER","INTAKE"].includes(session.role)) return jsonError("仅领导或录入分配人员可创建询盘",403);
+  let body: Record<string, unknown>;
+  try { body=await req.json(); } catch { return jsonError("请求格式不正确",400); }
+  if(!body||typeof body!=="object"||Array.isArray(body))return jsonError("请求格式不正确",400);
+  try { return jsonOk(createClientInquiry(session.id,body)); }
+  catch(error){return jsonError(error instanceof Error?error.message:"创建询盘失败",400);}
+}
 
 type InquiryRow = {
   id: number;
