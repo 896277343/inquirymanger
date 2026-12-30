@@ -19,6 +19,7 @@ export function salesRecommendations(source: string, email: string) {
 
   const items = rows<{
     id:number;username:string;displayName:string;email:string;level:string;online:number;lastSeenAt:string;
+    lastLoginAt:string;assignedTotal:number;lastAssignedAt:string;lastProduct:string;
     pendingCount:number;overdueCount:number;todayAssigned:number;wonCount:number;
     avgResponseMinutes:number|null;replyRate:number|null;avgReplyCycleDays:number|null;winRate:number|null;
   }>(`
@@ -56,6 +57,10 @@ export function salesRecommendations(source: string, email: string) {
       CASE WHEN u.last_client_seen_at>=datetime('now','localtime','-20 minutes')
         AND u.last_client_seen_at<=datetime('now','localtime') THEN 1 ELSE 0 END online,
       COALESCE(u.last_client_seen_at,'') lastSeenAt,
+      COALESCE(u.last_login_at,'') lastLoginAt,
+      (SELECT COUNT(*) FROM inquiries i WHERE i.owner_id=u.id) assignedTotal,
+      COALESCE((SELECT MAX(COALESCE(i.assigned_at,i.created_at)) FROM inquiries i WHERE i.owner_id=u.id),'') lastAssignedAt,
+      COALESCE((SELECT i.product_category FROM inquiries i WHERE i.owner_id=u.id ORDER BY COALESCE(i.assigned_at,i.created_at) DESC,i.id DESC LIMIT 1),'') lastProduct,
       (SELECT COUNT(*) FROM inquiries i WHERE i.owner_id=u.id AND i.status='NEW' AND i.accepted_at IS NULL) pendingCount,
       (SELECT COUNT(*) FROM inquiries i WHERE i.owner_id=u.id AND i.accepted_at IS NOT NULL
         AND i.status NOT IN ('WON','LOST','PUBLIC_POOL','NO_REPLY','REPORTED')
