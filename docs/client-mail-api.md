@@ -7,7 +7,7 @@
 - **解耦轻量**：询盘系统只提供询盘数据、客户邮箱映射与模板给邮件客户端做本地检索、打标签与提醒；邮件客户端在发信/收信时自动向询盘系统发送轻量回执。
 - **不锁业务员邮箱后缀**：业务员可使用任意公司域名后缀或别名发信/收信，无需提前绑定邮箱，也无需领导后台解绑。
 
-## 接口清单（共 13 个）
+## 接口清单（共 14 个）
 
 1. `POST /api/client/auth/login` — 登录获取 30 天 Bearer token（改密立即失效，含失败次数限流）
 2. `GET /api/client/me` — 当前账号信息与统计（待接受 `pendingCount`、到期 `dueCount`、逾期 `overdueCount`、未回复客户数 `unansweredCustomerMailCount`）
@@ -22,6 +22,15 @@
 11. `GET /api/client/sales-users` — 仅 LEADER / INTAKE 可查看可分配业务员。返回 `data.items`，每项含 `id,username,displayName,email,pendingCount,overdueCount`；尚未上报邮箱时 `email` 为空字符串。
 12. `POST /api/client/inquiries` — 仅 LEADER / INTAKE 可录入并分配，见下方示例。
 13. `POST /api/client/inquiries/[id]/crm-sync` — 领导或当前负责业务员同步悟空 CRM，无需请求体。复用网页字段映射和负责人 CRM 凭据；公海使用领导凭据。INTAKE 无权调用。返回 `data.id,crmCustomerId,alreadySynced`，失败返回 `ok:false,error` 并写同步失败日志。
+14. `POST /api/client/inquiries/[id]/assign` — LEADER 或 INTAKE 分配已有询盘，规则与网页一致，见下方。
+
+## 分配、改派已有询盘或放入公海
+
+使用 Bearer token 调用 `POST /api/client/inquiries/123/assign`，JSON 为 `{"ownerId":5,"publicPool":false}`；移入公海仅需 `{"publicPool":true}`。
+
+此接口成功响应字段在**顶层**：`{"ok":true,"id":123,"status":"NEW","ownerId":5,"ownerName":"Shana"}`。公海返回 `status:"PUBLIC_POOL",ownerId:0,ownerName:""`。客户端成功后刷新列表和详情，被改派业务员的旧数据应在下一次同步时移除。
+
+未登录 401、SALES 或 INTAKE 操作他人录入/上报询盘 403、不存在询盘 404、非法目标业务员 400。INTAKE 只能分配本人录入且非 REPORTED 的询盘；目标须启用且可接收。存在待核查发信时返回 400。分配后重置接受状态和提醒，新负责人需重新接受；状态与负责人变更均写入日志。失败沿用 `{"ok":false,"error":"具体原因"}`。
 
 ## 客户端录入并分配
 

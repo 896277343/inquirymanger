@@ -1,4 +1,4 @@
-"use server";import { revalidatePath } from "next/cache";import { redirect } from "next/navigation";import { requireSession,requireLeader,requireIntake } from "@/lib/auth";import { audit,db,row } from "@/lib/db";import { decryptSecret } from "@/lib/secrets";import { isWhatsAppOnly } from "@/lib/contact";import { syncInquiryCrm } from "@/lib/sync-inquiry-crm";import { reportInquiryToLeader } from "@/lib/report-inquiry";
+"use server";import { revalidatePath } from "next/cache";import { redirect } from "next/navigation";import { requireSession,requireLeader,requireIntake } from "@/lib/auth";import { audit,db,row } from "@/lib/db";import { decryptSecret } from "@/lib/secrets";import { isWhatsAppOnly } from "@/lib/contact";import { syncInquiryCrm } from "@/lib/sync-inquiry-crm";import { assignExistingInquiry } from "@/lib/assign-inquiry";import { reportInquiryToLeader } from "@/lib/report-inquiry";
 async function canAccess(id:number){const s=await requireSession();const q=row<any>("SELECT owner_id FROM inquiries WHERE id=?",id);if(!q||s.role==="INTAKE"||(s.role==="SALES"&&q.owner_id!==s.id))throw new Error("无权访问");return s}
 export async function setIntakePriority(formData:FormData){
   const s=await requireIntake(),id=Number(formData.get("id"));
@@ -12,7 +12,11 @@ export async function setIntakePriority(formData:FormData){
   }
   revalidatePath(`/inquiries/${id}`);revalidatePath("/inquiries");revalidatePath("/dashboard");
 }
-export async function assignInquiry(formData:FormData){const s=await requireIntake(),id=Number(formData.get("id")),ownerValue=String(formData.get("owner")||"");const inquiry=row<{created_by:number;status:string}>("SELECT created_by,status FROM inquiries WHERE id=?",id);if(!inquiry||(s.role==="INTAKE"&&(inquiry.created_by!==s.id||inquiry.status==="REPORTED")))throw new Error("业务上报询盘仅领导可以重新分配");if(ownerValue==="PUBLIC_POOL"){db.prepare("UPDATE inquiries SET owner_id=NULL,status='PUBLIC_POOL',assigned_at=NULL,accepted_at=NULL,accept_method=NULL,next_follow_up_at=NULL,reminder_overdue_at=NULL,updated_at=datetime('now','localtime') WHERE id=?").run(id);audit(s.id,"ASSIGN","INQUIRY",id,"调整至公海",{owner_id:null,status:"PUBLIC_POOL"});revalidatePath(`/inquiries/${id}`);revalidatePath("/inquiries");revalidatePath("/dashboard");revalidatePath("/reports");return}const owner=Number(ownerValue),u=row<any>("SELECT display_name FROM users WHERE id=? AND role='SALES' AND active=1 AND assignable=1",owner);if(!u)throw new Error("业务员不存在");db.prepare("UPDATE inquiries SET owner_id=?,status='NEW',assigned_at=datetime('now','localtime'),accepted_at=NULL,accept_method=NULL,next_follow_up_at=NULL,reminder_overdue_at=NULL,updated_at=datetime('now','localtime') WHERE id=?").run(owner,id);audit(s.id,"ASSIGN","INQUIRY",id,`分配给 ${u.display_name}`,{ownerId:owner,before:{status:inquiry.status},after:{status:"NEW",owner_id:owner}});revalidatePath(`/inquiries/${id}`);revalidatePath("/inquiries");revalidatePath("/dashboard");revalidatePath("/reports")}
+export async function assignInquiry(formData:FormData){
+  const session=await requireIntake(),id=Number(formData.get("id")),owner=String(formData.get("owner")||"");
+  assignExistingInquiry(session,id,Number(owner),owner==="PUBLIC_POOL");
+  for(const path of ["/inquiries","/dashboard","/reports",`/inquiries/${id}`])revalidatePath(path);
+}
 export async function reportInquiry(formData:FormData){
   const s=await requireSession();
   if(s.role!=="SALES")throw new Error("仅业务员可以上报询盘");
