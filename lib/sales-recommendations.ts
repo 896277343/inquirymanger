@@ -58,7 +58,10 @@ export function salesRecommendations(source: string, email: string) {
         AND u.last_client_seen_at<=datetime('now','localtime') THEN 1 ELSE 0 END online,
       COALESCE(u.last_client_seen_at,'') lastSeenAt,
       COALESCE(u.last_login_at,'') lastLoginAt,
-      (SELECT COUNT(*) FROM inquiries i WHERE i.owner_id=u.id) assignedTotal,
+      (SELECT COUNT(DISTINCT al.entity_id) FROM audit_logs al WHERE al.entity_type='INQUIRY'
+        AND ((al.action='ASSIGN' AND (json_extract(al.details,'$.ownerId')=u.id
+          OR (al.details IS NULL AND al.summary='分配给 ' || u.display_name)))
+          OR (al.action='TRANSFER' AND json_extract(al.details,'$.toOwnerId')=u.id))) assignedTotal,
       COALESCE((SELECT MAX(COALESCE(i.assigned_at,i.created_at)) FROM inquiries i WHERE i.owner_id=u.id),'') lastAssignedAt,
       COALESCE((SELECT i.product_category FROM inquiries i WHERE i.owner_id=u.id ORDER BY COALESCE(i.assigned_at,i.created_at) DESC,i.id DESC LIMIT 1),'') lastProduct,
       (SELECT COUNT(*) FROM inquiries i WHERE i.owner_id=u.id AND i.status='NEW' AND i.accepted_at IS NULL) pendingCount,
